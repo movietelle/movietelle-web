@@ -85,7 +85,11 @@ export const mockApi: MovietelleApi = {
     if (!guest || !property || !room) {
       fail("invalid");
     }
-    return { reservation, guest, property, room };
+    const registration =
+      snapshot.registrations.find(
+        (item) => item.reservationId === reservation.id,
+      ) ?? null;
+    return { reservation, guest, property, room, registration };
   },
 
   async submitRegistration({ token, registration }): Promise<Registration> {

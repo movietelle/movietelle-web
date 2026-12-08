@@ -135,11 +135,9 @@ export function RegistrationWizard({ token }: { token: string }) {
   const guest = contextQuery.data?.guest;
   const property = contextQuery.data?.property;
   const room = contextQuery.data?.room;
-  const existingRegistration = useMemo(
-    () =>
-      data.registrations.find((item) => item.reservationId === reservation?.id),
-    [data.registrations, reservation?.id],
-  );
+  const existingRegistration =
+    contextQuery.data?.registration ??
+    data.registrations.find((item) => item.reservationId === reservation?.id);
 
   const form = useForm<RegistrationFormValues>({
     resolver: zodResolver(registrationSchema),

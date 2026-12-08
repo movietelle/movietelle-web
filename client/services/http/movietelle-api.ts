@@ -48,8 +48,19 @@ export const httpMovietelleApi: MovietelleApi = {
     throw new Error("verifyBooking is not implemented on the API yet.");
   },
 
-  async submitRegistration() {
-    throw new Error("submitRegistration is not implemented on the API yet.");
+  async submitRegistration({ token, registration }) {
+    const response = await fetch(
+      `${API_BASE}/api/guest/check-in/${encodeURIComponent(token)}/registration`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(registration),
+      },
+    );
+    if (!response.ok) {
+      throwBookingError(await parseBookingError(response));
+    }
+    return (await response.json()) as Registration;
   },
 
   async getSnapshot() {

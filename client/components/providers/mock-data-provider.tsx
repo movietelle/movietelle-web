@@ -28,7 +28,7 @@ import type {
   CheckOutRecord,
 } from "@/types/domain";
 import { useToday } from "@/hooks/use-today";
-import { mockApi } from "@/services/mock/api";
+import { movietelleApi } from "@/services/api";
 import { createSeedData } from "@/services/mock/seed";
 import { setMockApiData } from "@/services/mock/runtime-state";
 import { applyAction, type DataAction } from "@/services/mock/store";
@@ -245,7 +245,7 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
 
   const submitGuestRegistration = useCallback(
     async (registration: Registration) => {
-      const confirmed = await mockApi.submitRegistration({
+      const confirmed = await movietelleApi.submitRegistration({
         token: registration.token,
         registration,
       });

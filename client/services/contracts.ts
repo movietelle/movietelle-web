@@ -9,6 +9,7 @@ export interface CheckInContext {
   guest: Guest;
   property: Property;
   room: Room;
+  registration: Registration | null;
 }
 
 export interface MovietelleApi {
