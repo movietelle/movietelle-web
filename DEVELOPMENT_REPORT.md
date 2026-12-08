@@ -1,12 +1,13 @@
 # Development report
 
-Date: 4 December 2026  
-Status: Frontend prototype complete; public booking website and production browser acceptance complete
+Date: 9 December 2026  
+Status: Frontend prototype complete; Express API on Neon with guest/staff HTTP slice
+and optional Neon Auth (commits `42c0114`…`30f7916`)
 
-This report is organized as an A–Q handoff: project context, implementation,
+This report is organized as an A–R handoff: project context, implementation,
 shared architecture, verification, limitations, the public booking milestone,
-and the complete commit trail. Milestone-level progress is kept separately in
-`DEVELOPMENT_STATUS.md`.
+the Neon/API milestone, and the complete commit trail. Milestone-level progress
+is kept separately in `DEVELOPMENT_STATUS.md`.
 
 ## A. Project overview
 
@@ -29,9 +30,12 @@ The delivered prototype includes:
 - One shared shell per audience, a single custom primitive library, and no
   duplicated page chrome or ad-hoc loading/stat/button styling.
 
-The Express workspace remains a scaffold. No backend was implemented or wired
-into the client. This refinement pass was frontend-only and introduced no new
-runtime dependencies.
+The Express workspace now implements a Neon-backed API for guest check-in,
+registration, booking lookup, guest check-out, admin snapshot hydration, staff
+queue actions, and optional JWT-protected admin routes. The Next.js client uses
+HTTP when `NEXT_PUBLIC_API_URL` points at the API (default
+`http://localhost:3001`) or stays on the in-browser mock when set to `mock`.
+Public booking checkout and most admin CRUD remain mock-only.
 
 ## B. Scope and deliverables
 
@@ -74,8 +78,8 @@ only starts a lookup and never grants access.
 The existing npm workspaces monorepo was preserved:
 
 ```text
-client/   Next.js App Router frontend (implemented)
-server/   Express + TypeScript scaffold (unused)
+client/   Next.js App Router frontend (implemented; HTTP or mock data mode)
+server/   Express API, migrations, Neon IaC, optional admin JWT middleware
 ```
 
 The client is organized as:
@@ -103,9 +107,17 @@ hooks/            useToday, useNow, useHoldCountdown, pagination
 lib/              Dates, formatting, class utility
 services/
   booking/        Availability, pricing, payment boundary, record helpers
-  contracts.ts    Future Express API contract
+  contracts.ts    MovietelleApi contract (guest, staff, snapshot)
+  http/           movietelle-api, admin Bearer helper, ID upload helper
   mock/           Seed data, simulated API, reducer
+lib/auth/         Neon Auth (staff sign-in proxy and client)
 types/domain.ts   Canonical domain interfaces
+
+server/
+  neon.ts         Neon service declarations (deploy from server/)
+  migrations/     Postgres schema for guests, reservations, registrations
+  src/routes/     Guest, snapshot, staff reservation actions
+  seed/data/      app-snapshot.json baseline for admin read model
 ```
 
 All pages under `client/app` remain Server Components; interactivity lives in
@@ -171,9 +183,14 @@ Shared selectors in `client/services/selectors.ts` provide:
 - Guest directory enrichment
 - Payment ledger enrichment
 
-`client/services/mock/api.ts` implements the future API contract with simulated
-latency for booking verification and registration submission. The Express
-contract lives in `client/services/contracts.ts` for later backend work.
+`client/services/mock/api.ts` still implements the full contract locally.
+`client/services/http/movietelle-api.ts` implements the production subset:
+check-in context, registration submit, booking verify, guest check-out, ID upload
+presign, snapshot, and staff desk transitions. `movietelleApi` in
+`services/api.ts` selects mock vs HTTP from `NEXT_PUBLIC_API_URL`.
+`MockDataProvider` hydrates from `GET /api/snapshot` in HTTP mode and delegates
+persisted guest/staff actions to the HTTP client while other admin mutations
+remain reducer-only.
 
 Demo hints are derived from seed data rather than duplicated in views: the
 navigation badge comes from the property-scoped `needs_attention` count, the
@@ -247,7 +264,9 @@ Hydration and time reads happen after mount to keep prerendering safe.
 
 ## J. Security and prototype boundaries
 
-- There is no authentication or authorization layer.
+- Staff Neon Auth and Bearer JWT verification on admin API routes are **optional**
+  (`NEXT_PUBLIC_NEON_AUTH_ENABLED`, `ADMIN_AUTH_REQUIRED`). Guest routes stay
+  public; token-in-URL guest flows are not end-user login.
 - Frontend validation is illustrative and must not replace server-side
   authorization.
 - Manual access instructions require `accessReleasedAt` and satisfied release
@@ -255,7 +274,9 @@ Hydration and time reads happen after mount to keep prerendering safe.
 - Registration, identity approval, access release, arrival confirmation, and
   check-out are separate events.
 - Static property QR codes never grant access.
-- Identification files are represented by filename metadata only.
+- In HTTP mode, ID files upload to Neon object storage via presigned URLs;
+  registration stores `documentKey`. Staff download/review APIs are not built yet.
+- In mock mode, identification files remain filename metadata only.
 - No real payments, smart locks, email, or SMS delivery are connected.
 - `autoReleaseAccess` is persisted in workspace settings but has no consuming
   logic. It is labeled as a saved preference only; the prototype always
@@ -484,15 +505,17 @@ browser before a source change was made.
 | Tested and passed | 74/74 production acceptance tests; 16 routed paths; guest/admin/payment workflows; shared interactions; 4 viewport widths; console monitoring                                          |
 | Tested and failed | 0 in the final run. Historical failures were reproduced, fixed, and converted into passing regression tests                                                                            |
 | Not tested        | Visual screenshot review, Firefox/WebKit execution, real mobile devices, assistive-technology audit, network throttling, multi-user concurrency                                        |
-| Not applicable    | Express API integration, authentication/RBAC, real payment gateway, real file storage, smart locks, notifications, production database (all are prototype boundaries or scaffold-only) |
+| Not applicable    | Real payment gateway, smart locks, production email/SMS (still out of scope) |
 
 ## O. Known limitations and next steps
 
 Current limitations:
 
-- Express server remains a scaffold; no API integration exists.
-- No auth, RBAC, server validation, or audit trail.
-- No real file uploads, payment processing, smart locks, or notifications.
+- Public booking and most admin writes still use mock state; HTTP covers guest
+  check-in/out and staff queue transitions only.
+- Auth is staff-only and opt-in; no RBAC beyond “valid Neon Auth JWT”.
+- Staff cannot fetch uploaded ID documents yet; realtime is smoke-tested only.
+- No real payment processing, smart locks, or notifications.
 - `autoReleaseAccess` is a saved preference with no automation behind it.
 - Bulk operations are not implemented; list pagination is client-side only.
 - Reservation date and room reassignment editing is not yet available.
@@ -503,12 +526,13 @@ Current limitations:
 
 Recommended next steps:
 
-1. Implement the Express endpoints described in `client/services/contracts.ts`.
-2. Add authentication and role-based authorization before exposing real data.
-3. Move access release, identity review, and payment settlement behind the API.
-4. Expand the new production acceptance suite with unit/integration coverage
-   and cross-browser runs (Firefox/WebKit).
-5. Replace filename-only ID metadata with secure document handling.
+1. Persist remaining admin mutations (properties, rooms, payments, tasks, settings)
+   and public booking checkout through the API.
+2. Staff ID document review (`GET` presigned download) with auth enforced.
+3. Turn on `ADMIN_AUTH_REQUIRED` in deployed environments; add trusted domains
+   and custom SMTP per Neon production checklist.
+4. Wire `@neon/realtime` for live admin queues once write paths are server-owned.
+5. Expand Playwright or integration tests for HTTP mode guest/staff persistence.
 6. Run a formal accessibility audit with assistive technology.
 7. Move pagination behind the API, and add bulk actions and editable booking dates/room assignment.
 
@@ -553,7 +577,21 @@ d19d088 fix(ui): repair shared interactions and narrow-viewport layout
 8b316f6 chore(test): add Playwright configuration and dependencies
 ```
 
-This documentation update is the final commit of the milestone. No push,
+Neon and API milestone (`42c0114`…`30f7916`):
+
+```text
+42c0114 feat(server): wire Express API to Neon backend services
+cd51090 feat(api): add check-in context endpoint and wire guest wizard
+08cdb6a feat(api): persist guest registration submissions on check-in
+5da6b95 feat(api): add booking verify endpoint and wire guest lookup flows
+66e6462 feat(api): expose admin snapshot and hydrate client from HTTP
+aa95de0 feat(api): persist guest checkout and ID uploads on Neon
+abdd6e3 feat(api): persist staff check-in and check-out queue actions
+9def40b feat(auth): wire Neon Auth for admin sign-in and API JWTs
+30f7916 chore(client): track .env.example for Neon Auth setup docs
+```
+
+This documentation update records milestone 9. No push,
 history rewrite, or force push was performed.
 
 Start the prototype with `npm run dev:client` and open
@@ -655,3 +693,66 @@ Screenshots were generated under `artifacts/screenshots/` and visually
 inspected. The only visual-review caveat is that full-page screenshots with
 sticky headers are scroll-position sensitive; the helper now scrolls to the top
 before capture to keep the header in place.
+
+## R. Express API and Neon integration
+
+### R.1 Platform (`42c0114`)
+
+Neon is scoped to `server/` only: `neon.ts`, `hello.ts`, `.neon`, and
+`server/.env.local` after `neon deploy`. The Express app loads env via
+`load-env.ts`, uses `parseEnv(neon.ts)` for typed credentials, runs SQL
+migrations on startup, and exposes `GET /api/neon/config` and
+`GET /api/neon/smoke` to verify Postgres, Auth JWKS, object storage round-trip,
+deployed Functions, AI Gateway model catalog, and Realtime subscribe.
+
+### R.2 Guest persistence (`cd51090` … `aa95de0`)
+
+| Endpoint | Purpose |
+| -------- | ------- |
+| `GET /api/guest/check-in/:token` | Stay context (+ registration when present) |
+| `POST …/registration` | Upsert registration; reservation `submitted` |
+| `POST /api/guest/bookings/verify` | Reference + email → reservation |
+| `POST …/checkout` | Guest check-out when `checked_in` |
+| `POST …/id-upload` | Presigned PUT to Neon `uploads` bucket |
+
+Postgres tables: `guests`, `properties`, `rooms`, `reservations`, `registrations`
+(JSON payloads + operational columns). Demo seed includes check-in and check-out
+tokens documented in `server/.env.example`.
+
+The client wires the registration wizard, booking lookup, check-out flow, and
+ID upload path through `httpMovietelleApi` when not in mock mode.
+
+### R.3 Admin read model and staff writes (`66e6462`, `abdd6e3`)
+
+- `GET /api/snapshot` returns `app-snapshot.json` with live overlays for
+  properties, rooms, guests, reservations, and registrations.
+- `POST /api/staff/reservations/:id/{under-review,approve,confirm-arrival,checkout}`
+  mirrors the check-in desk lifecycle with 409 guards matching the UI.
+
+`MockDataProvider` hydrates from the snapshot API on mount and calls staff
+endpoints before updating local activities and check-in/out records.
+
+### R.4 Neon Auth (`9def40b`, `30f7916`)
+
+- Next.js: `createNeonAuth` proxy at `/api/auth/*`, `proxy.ts` protecting staff
+  routes while keeping public booking and guest portal paths open.
+- `GET /api/admin/access-token` mints a JWT for the Express API via `auth.token()`.
+- `adminApiFetch` attaches `Authorization: Bearer` on snapshot and staff calls.
+- Express `requireAdminAuth` verifies JWTs with JWKS; **issuer and audience** are
+  the Managed Auth URL **origin** (not the `/neondb/...` path suffix).
+
+Enable together: client `NEON_AUTH_*`, `NEXT_PUBLIC_NEON_AUTH_ENABLED=true`,
+server `ADMIN_AUTH_REQUIRED=true`.
+
+### R.5 Verification notes
+
+- `npm run build` succeeds for client and server workspaces after milestone 9.
+- With a deployed branch, `GET /api/neon/smoke` reports all services healthy;
+  AI Gateway may list zero billable models until credits are added (catalog
+  still returns 200).
+- Manual HTTP checks confirmed registration persistence, booking verify, guest
+  checkout, staff queue transitions, and JWT-gated snapshot when auth is required.
+
+Acceptance tests in `tests/acceptance/` still target mock/local persistence by
+default; re-run or extend them for HTTP mode if regressions on Neon-backed
+flows are required in CI.

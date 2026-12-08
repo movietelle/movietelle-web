@@ -1,25 +1,46 @@
 # Development status
 
-Last updated: 4 December 2026 — public booking website complete
+Last updated: 9 December 2026 — Express API on Neon and guest/staff HTTP slice
 
 ## Current state
 
-The earlier refinement and acceptance milestones (1–7) are complete and
-committed. This milestone adds the customer-facing booking website on top of the
-existing staff and guest portals, with simulated holds, payments, confirmation,
-and staff-side integration through the same mock state.
+Frontend milestones 1–8 remain complete (public booking website, Playwright
+acceptance, shared shells, and mock-driven admin). **Milestone 9** (commits
+`42c0114`…`30f7916`) implements the Express API on Neon and wires the client
+guest portal plus staff check-in/check-out queue to HTTP when
+`NEXT_PUBLIC_API_URL` is not `mock`.
 
-Final verification:
+Delivered in milestone 9:
+
+- Neon IaC and service wiring in `server/` (Postgres, Auth, object storage,
+  Functions smoke, AI Gateway catalog, Realtime smoke).
+- Postgres schema and demo seed for guest check-in by token.
+- Guest API: check-in context, registration persist, booking verify, guest
+  check-out, ID document presigned upload.
+- Admin read model: `GET /api/snapshot` with JSON seed overlaid by live rows.
+- Staff API: under-review, approve, confirm arrival, and staff check-out on
+  `/api/staff/reservations/:id/*`.
+- Neon Auth on the Next.js client (`@neon/auth`), staff route protection,
+  Bearer JWTs on admin API calls, optional `ADMIN_AUTH_REQUIRED` on the server.
+- `client/.env.example` tracked for auth/API setup docs.
+
+Still mock-only or local-only:
+
+- Public booking checkout and payment simulation.
+- Most admin CRUD (properties, rooms, payments, tasks, settings edits).
+- Staff download of uploaded ID documents; realtime product subscriptions.
+
+Verification (milestone 9):
+
+- `npm run build` — pass (client + server workspaces)
+- `GET /api/neon/smoke` — all Neon services `ok: true` on a deployed branch
+- Guest/staff HTTP flows exercised with curl and production `next start` +
+  `npm run start` (registration, verify, snapshot JWT gate when auth required)
+
+Earlier acceptance (unchanged baseline):
 
 - Playwright acceptance suite: **98 passed, 0 failed** (49 desktop + 49 mobile)
 - `npm run typecheck --workspace=@movietelle/client` — pass
-- `npm run lint` — pass for client and server
-- `npm run build --workspace=@movietelle/client` — pass, 25 routes
-- `npm run format:check` — fails only on pre-existing ignored/generated files
-  outside tracked work
-
-This remains frontend-only. The Express workspace stays a scaffold and no real
-payments, images, auth, or email delivery are included.
 
 ## Milestone 0 — repository audit (complete)
 
@@ -242,6 +263,39 @@ Verification: typecheck, lint, production build, and the full Playwright
 acceptance suite pass. New screenshots are in `artifacts/screenshots/` and were
 visually inspected during this milestone.
 
+## Milestone 9 — Express API on Neon (complete)
+
+Committed as nine atomic milestones from `42c0114` through `30f7916`:
+
+1. **`42c0114` — `feat(server): wire Express API to Neon backend services`** —
+   Neon CLI config under `server/` only; `parseEnv`, Postgres pool, object
+   storage client, smoke/config routes, ESM server build.
+2. **`cd51090` — `feat(api): add check-in context endpoint and wire guest wizard`** —
+   Migrations + demo seed; `GET /api/guest/check-in/:token`; HTTP client and
+   registration wizard hydration.
+3. **`08cdb6a` — `feat(api): persist guest registration submissions on check-in`** —
+   `registrations` table; `POST …/registration`; GET context includes registration.
+4. **`5da6b95` — `feat(api): add booking verify endpoint and wire guest lookup flows`** —
+   `POST /api/guest/bookings/verify`; booking lookup and check-out token load.
+5. **`66e6462` — `feat(api): expose admin snapshot and hydrate client from HTTP`** —
+   `GET /api/snapshot`; provider hydrates from API when not in mock mode.
+6. **`aa95de0` — `feat(api): persist guest checkout and ID uploads on Neon`** —
+   Guest check-out POST; presigned ID upload to `uploads` bucket; optional admin
+   JWT on snapshot.
+7. **`abdd6e3` — `feat(api): persist staff check-in and check-out queue actions`** —
+   Staff reservation transitions on `/api/staff/…`; provider calls API then
+   updates local activity/check-in/out records.
+8. **`9def40b` — `feat(auth): wire Neon Auth for admin sign-in and API JWTs`** —
+   `@neon/auth`, `proxy.ts`, sign-in/sign-up pages, access-token route,
+   `adminApiFetch` Bearer attachment; JWKS verify with auth **origin** as
+   `iss`/`aud`.
+9. **`30f7916` — `chore(client): track .env.example for Neon Auth setup docs`** —
+   `!.env.example` in `client/.gitignore`; committed client env template.
+
+Verification: `npm run build` for both workspaces; Neon smoke endpoint; manual
+HTTP checks for guest registration, booking verify, snapshot, staff transitions,
+and JWT-gated snapshot when `ADMIN_AUTH_REQUIRED=true`.
+
 ## Milestone index (all complete)
 
 1. `docs: audit frontend architecture for refinement` — full repository audit.
@@ -263,6 +317,8 @@ visually inspected during this milestone.
 9. `feat(public): add public booking website` — public shell/pages, room types,
    availability, holds, simulated checkout, confirmation, admin integration,
    settings, tests, and documentation (committed as atomic milestones).
+10. `feat(server)` through `chore(client)` — Neon-backed Express API, guest and
+   staff HTTP slice, Neon Auth (`42c0114`…`30f7916`; see milestone 9).
 
 ## Preserved business rules
 
@@ -284,12 +340,15 @@ visually inspected during this milestone.
 | `npx playwright test -c playwright.acceptance.config.ts` | pass — 98 tests (49 desktop + 49 mobile), 0 failed |
 | `npm run typecheck --workspace=@movietelle/client`       | pass — strict TypeScript                           |
 | `npm run lint`                                           | pass — client and server                           |
-| `npm run build --workspace=@movietelle/client`           | pass — 25 routes                                   |
+| `npm run build --workspace=@movietelle/client`           | pass — 28 routes (incl. auth API)                  |
+| `npm run build --workspace=@movietelle/server`           | pass — TypeScript compile                          |
 | `npm run format:check`                                   | limited — 2 ignored/generated files fail           |
 | Production HTTP smoke check                              | pass — all sampled routes HTTP 200                 |
+| `GET /api/neon/smoke` (deployed branch)                  | pass — postgres, auth, storage, functions, AI catalog, realtime |
+| Guest/staff API (HTTP mode, manual/curl)                 | pass — check-in, registration, verify, checkout, snapshot, staff queue |
 
-Browser automation was available for this milestone, and the public website
-screenshots were visually inspected. Verification combines DOM/ARIA assertions,
-computed-layout overflow checks, persisted-state assertions, console monitoring,
-build output, and screenshot review. Formal assistive-technology testing remains
-a reported limitation.
+Browser automation was available for frontend milestones; milestone 9 adds API
+verification via build output and HTTP smoke. Formal assistive-technology
+testing remains a reported limitation. Re-run Playwright after changing default
+data mode to HTTP if regression coverage for persisted guest/staff flows is
+required.

@@ -2,16 +2,17 @@
 
 Movietelle is a short-term rental operations platform centered on a public
 booking website, digital guest self check-in, and staff operations. This
-repository contains a Next.js frontend prototype and an Express + TypeScript
-server scaffold. The backend is **not** implemented yet; all current data,
-bookings, payments, and workflows are simulated locally.
+repository contains a Next.js frontend and an Express + TypeScript API backed
+by [Neon](https://neon.tech) (Postgres, Auth, object storage, and related
+services). The client can run against the live API or keep the original in-browser
+mock provider for demos and offline work.
 
 ## Workspaces
 
 | Workspace                        | Description                             |
 | -------------------------------- | --------------------------------------- |
-| [`@movietelle/client`](./client) | Next.js App Router frontend (prototype) |
-| [`@movietelle/server`](./server) | Express + TypeScript API scaffold       |
+| [`@movietelle/client`](./client) | Next.js App Router frontend              |
+| [`@movietelle/server`](./server) | Express API, Postgres migrations, Neon IaC |
 
 ## Getting started
 
@@ -26,9 +27,26 @@ npm run dev
 npm run dev:client
 ```
 
-Open <http://localhost:3000>. The root page is the customer-facing booking
-website; staff tools live under the dashboard and guest self check-in remains at
-`/check-in`.
+Open <http://localhost:3000> (API default <http://localhost:3001>). The root page
+is the customer-facing booking website; staff tools live under the dashboard and
+guest self check-in remains at `/check-in`.
+
+### API vs mock data
+
+By default the client calls the Express API at `http://localhost:3001`. Set
+`NEXT_PUBLIC_API_URL=mock` in `client/.env.local` to use the original mock
+provider only (no server required for guest/admin flows that are wired to HTTP).
+
+Copy `client/.env.example` → `client/.env.local` and `server/.env.example` →
+`server/.env.local`. Neon branch credentials are written to `server/.env.local`
+when you run `neon deploy` from `server/`.
+
+Optional staff sign-in uses Neon Auth on the Next.js app. Copy
+`NEON_AUTH_BASE_URL` from `server/.env.local`, generate a
+`NEON_AUTH_COOKIE_SECRET` (32+ characters), and set
+`NEXT_PUBLIC_NEON_AUTH_ENABLED=true`. Turn on `ADMIN_AUTH_REQUIRED=true` on the
+server when admin snapshot and staff routes must reject unauthenticated API
+calls.
 
 ## Root scripts
 
@@ -64,9 +82,23 @@ client/
 ├── lib/                         # Formatting, dates, class utilities
 ├── services/
 │   ├── booking/                 # Availability, pricing, holds/attempts, payment boundary
-│   ├── contracts.ts             # Future Express API contract
+│   ├── contracts.ts             # MovietelleApi contract (guest + staff + snapshot)
+│   ├── http/                    # HTTP client (`movietelle-api`, admin JWT helper, ID upload)
 │   └── mock/                    # Seed data, simulated API, state reducer
+├── lib/auth/                    # Neon Auth client/server helpers (staff sign-in)
+├── app/api/auth/                # Neon Auth proxy; app/api/admin/access-token JWT bridge
+├── proxy.ts                     # Protects staff routes when Neon Auth is configured
 ├── types/domain.ts              # Domain interfaces
+```
+
+```text
+server/
+├── neon.ts                      # Neon IaC (postgres, auth, functions, storage, …)
+├── migrations/                  # SQL migrations (guest core schema, registrations)
+├── src/routes/                  # Guest, snapshot, staff reservation actions
+├── src/middleware/admin-auth.ts # Optional Bearer JWT verification (Neon Auth JWKS)
+├── seed/data/app-snapshot.json  # Baseline admin snapshot overlaid with Postgres rows
+└── src/neon-services.ts         # Service smoke helpers used by GET /api/neon/smoke
 ```
 
 All pages are Server Components; interactivity lives in imported Client
@@ -105,10 +137,13 @@ consistent 4px spacing rhythm.
 ## Prototype behavior
 
 - Mock data lives in `client/services/mock/seed.ts`, never inside components.
-- `MockDataProvider` keeps simulated state and persists changes to
-  `localStorage`.
-- `mockApi` implements the future API contract with simulated latency for
-  booking verification and registration submission.
+- `MockDataProvider` keeps UI state. In HTTP mode it hydrates from
+  `GET /api/snapshot` on load and persists guest registration, check-out, and
+  staff queue actions through the API; other admin edits remain local until wired.
+- `movietelleApi` selects `httpMovietelleApi` or `mockApi` from
+  `NEXT_PUBLIC_API_URL`. Guest check-in context, registration submit, booking
+  verify, guest check-out, ID upload presigns, admin snapshot, and staff
+  check-in desk transitions use the HTTP implementation when not in mock mode.
 - Booking tokens, IDs, addresses, and emails are fictional examples.
 - Time-dependent values are read after mount through `TodayProvider` because
   Next.js 16 Cache Components rejects `new Date()` during prerendering.
@@ -181,12 +216,26 @@ consistent 4px spacing rhythm.
 
 ## Current limitations
 
-- No authentication, authorization, or server-side validation.
-- No real file uploads, payment processing, smart locks, or email/SMS delivery.
-- Payment methods and outcomes are simulated; no card details are collected.
+- Public booking checkout, payments, and most admin CRUD still run through the
+  mock reducer and `localStorage`; only the guest/staff slices listed above hit
+  Postgres when HTTP mode is enabled.
+- Staff sign-in and API JWT enforcement are optional (`NEXT_PUBLIC_NEON_AUTH_ENABLED`,
+  `ADMIN_AUTH_REQUIRED`); guest routes stay public.
+- ID documents upload to Neon object storage in HTTP mode; staff document review
+  download URLs are not implemented yet.
+- No real payment processing, smart locks, or email/SMS delivery.
 - Property photos are styled placeholders until real imagery is approved.
-- Identification files are represented by filename metadata only.
-- The Express server is a scaffold and is not used by the frontend yet.
+
+### Neon operations (server workspace)
+
+```sh
+cd server
+neon deploy          # provision branch services; refresh server/.env.local
+npm run build && npm run start
+curl http://localhost:3001/api/neon/smoke   # all services should report ok
+```
+
+Run Neon CLI commands from `server/` only (see `server/neon.ts` and `server/.neon`).
 
 See [`DEVELOPMENT_STATUS.md`](./DEVELOPMENT_STATUS.md) for milestone-level
 progress and [`DEVELOPMENT_REPORT.md`](./DEVELOPMENT_REPORT.md) for the final
