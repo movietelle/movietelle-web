@@ -1,5 +1,6 @@
 import cors from "cors";
 import express from "express";
+import { guestBookingsRouter } from "./routes/guest-bookings.js";
 import { guestCheckInRouter } from "./routes/guest-check-in.js";
 import { authConfig, helloFunctionUrl, runNeonSmokeTests } from "./neon-services.js";
 
@@ -12,6 +13,7 @@ app.use(
 );
 app.use(express.json());
 app.use("/api/guest", guestCheckInRouter);
+app.use("/api/guest", guestBookingsRouter);
 
 app.get("/", (_req, res) => {
   res.json({ message: "Movietelle self check-in API" });

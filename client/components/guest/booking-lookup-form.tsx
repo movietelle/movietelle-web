@@ -6,7 +6,7 @@ import { useMutation } from "@tanstack/react-query";
 import { ArrowRight, CircleAlert } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { mockApi } from "@/services/mock/api";
+import { movietelleApi } from "@/services/api";
 import { demoTokens } from "@/services/mock/seed";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -40,7 +40,7 @@ export function BookingLookupForm({
 
   const lookup = useMutation({
     mutationFn: (values: LookupValues) =>
-      mockApi.verifyBooking({ ...values, propertyId }),
+      movietelleApi.verifyBooking({ ...values, propertyId }),
     onSuccess: (reservation) => {
       router.push(`${redirectBase}/${reservation.token}`);
     },

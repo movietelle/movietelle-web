@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -25,7 +25,7 @@ import { Textarea } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { formatDateTime } from "@/lib/dates";
-import { mockApi } from "@/services/mock/api";
+import { movietelleApi } from "@/services/api";
 
 const checkoutSchema = z.object({
   belongings: z.boolean().refine((value) => value === true, {
@@ -43,29 +43,17 @@ export function CheckOutFlow({ token }: { token: string }) {
   const { data, ready, completeCheckout } = useMockData();
   const { toast } = useToast();
   const normalizedToken = token.trim().toLowerCase();
-  const verification = useQuery({
-    queryKey: ["booking", normalizedToken],
-    queryFn: () => mockApi.getBookingByToken(normalizedToken),
+  const contextQuery = useQuery({
+    queryKey: ["check-in-context", normalizedToken],
+    queryFn: () => movietelleApi.getCheckInContext(normalizedToken),
     enabled: Boolean(normalizedToken),
     retry: false,
   });
 
-  const reservation = useMemo(
-    () => data.reservations.find((item) => item.token === normalizedToken),
-    [data.reservations, normalizedToken],
-  );
-  const guest = useMemo(
-    () => data.guests.find((item) => item.id === reservation?.guestId),
-    [data.guests, reservation?.guestId],
-  );
-  const property = useMemo(
-    () => data.properties.find((item) => item.id === reservation?.propertyId),
-    [data.properties, reservation?.propertyId],
-  );
-  const room = useMemo(
-    () => data.rooms.find((item) => item.id === reservation?.roomId),
-    [data.rooms, reservation?.roomId],
-  );
+  const reservation = contextQuery.data?.reservation;
+  const guest = contextQuery.data?.guest;
+  const property = contextQuery.data?.property;
+  const room = contextQuery.data?.room;
 
   const {
     register,
@@ -106,7 +94,7 @@ export function CheckOutFlow({ token }: { token: string }) {
     }
   }, [done, resetLink]);
 
-  if (verification.isPending || !ready) {
+  if (contextQuery.isPending || !ready) {
     return (
       <div className="mx-auto max-w-5xl px-5 py-12 sm:px-8">
         <Skeleton className="h-96 rounded-card bg-surface" />
@@ -114,7 +102,7 @@ export function CheckOutFlow({ token }: { token: string }) {
     );
   }
 
-  if (verification.isError || !reservation || !guest || !property || !room) {
+  if (contextQuery.isError || !reservation || !guest || !property || !room) {
     return (
       <div className="mx-auto flex min-h-[60vh] w-full max-w-lg flex-col items-center justify-center px-5 text-center">
         <span className="flex size-12 items-center justify-center rounded-full bg-danger/10 text-danger">

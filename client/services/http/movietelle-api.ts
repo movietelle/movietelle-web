@@ -44,8 +44,16 @@ export const httpMovietelleApi: MovietelleApi = {
     return context.reservation;
   },
 
-  async verifyBooking() {
-    throw new Error("verifyBooking is not implemented on the API yet.");
+  async verifyBooking({ reference, email, propertyId }) {
+    const response = await fetch(`${API_BASE}/api/guest/bookings/verify`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reference, email, propertyId }),
+    });
+    if (!response.ok) {
+      throwBookingError(await parseBookingError(response));
+    }
+    return (await response.json()) as Reservation;
   },
 
   async submitRegistration({ token, registration }) {
