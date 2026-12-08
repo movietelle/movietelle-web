@@ -1,9 +1,10 @@
 import { Router } from "express";
+import { requireAdminAuth } from "../middleware/admin-auth.js";
 import { buildAppSnapshot } from "../snapshot/build-app-snapshot.js";
 
 export const snapshotRouter = Router();
 
-snapshotRouter.get("/snapshot", async (_req, res) => {
+snapshotRouter.get("/snapshot", requireAdminAuth, async (_req, res) => {
   try {
     const data = await buildAppSnapshot();
     return res.json(data);

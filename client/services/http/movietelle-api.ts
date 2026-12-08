@@ -3,7 +3,12 @@ import type {
   CheckInContext,
   MovietelleApi,
 } from "@/services/contracts";
-import type { AppData, Registration, Reservation } from "@/types/domain";
+import type {
+  AppData,
+  CheckOutRecord,
+  Registration,
+  Reservation,
+} from "@/types/domain";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ??
@@ -69,6 +74,43 @@ export const httpMovietelleApi: MovietelleApi = {
       throwBookingError(await parseBookingError(response));
     }
     return (await response.json()) as Registration;
+  },
+
+  async requestIdDocumentUpload({ token, fileName, contentType }) {
+    const response = await fetch(
+      `${API_BASE}/api/guest/check-in/${encodeURIComponent(token)}/id-upload`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fileName, contentType }),
+      },
+    );
+    if (!response.ok) {
+      throwBookingError(await parseBookingError(response));
+    }
+    return (await response.json()) as {
+      uploadUrl: string;
+      key: string;
+      documentName: string;
+    };
+  },
+
+  async completeCheckout({ token, notes, inventoryConfirmed }) {
+    const response = await fetch(
+      `${API_BASE}/api/guest/check-in/${encodeURIComponent(token)}/checkout`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notes, inventoryConfirmed }),
+      },
+    );
+    if (!response.ok) {
+      throwBookingError(await parseBookingError(response));
+    }
+    return (await response.json()) as {
+      reservation: Reservation;
+      checkOut: CheckOutRecord;
+    };
   },
 
   async getSnapshot() {

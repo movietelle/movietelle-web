@@ -164,15 +164,19 @@ export function toRegistration(input: {
   reservation: Reservation;
   token: string;
   existingId?: string;
+  documentKey?: string | null;
 }): Registration {
-  const { values, reservation, token, existingId } = input;
+  const { values, reservation, token, existingId, documentKey } = input;
   return {
     id: existingId ?? `reg-${reservation.id}`,
     reservationId: reservation.id,
     token,
     primaryGuest: values.primaryGuest,
     occupants: values.occupants,
-    identification: values.identification,
+    identification: {
+      ...values.identification,
+      ...(documentKey ? { documentKey } : {}),
+    },
     agreements: values.agreements,
     status: "submitted",
     submittedAt: null,

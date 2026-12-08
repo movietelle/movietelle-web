@@ -83,6 +83,11 @@ interface MockDataContextValue {
   ready: boolean;
   dispatch: React.Dispatch<DataAction>;
   submitGuestRegistration: (registration: Registration) => Promise<void>;
+  submitGuestCheckout: (input: {
+    token: string;
+    notes: string;
+    inventoryConfirmed: boolean;
+  }) => Promise<void>;
   markUnderReview: (reservationId: string) => void;
   approveRegistration: (reservationId: string) => void;
   confirmArrival: (reservationId: string) => void;
@@ -289,6 +294,33 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
           confirmed.reservationId,
         ),
       });
+    },
+    [],
+  );
+
+  const submitGuestCheckout = useCallback(
+    async (input: {
+      token: string;
+      notes: string;
+      inventoryConfirmed: boolean;
+    }) => {
+      const result = await movietelleApi.completeCheckout(input);
+      dispatch({
+        type: "reservation/update",
+        id: result.reservation.id,
+        patch: {
+          operationalStatus: result.reservation.operationalStatus,
+          lifecycleStatus: result.reservation.lifecycleStatus,
+          checkedOutAt: result.reservation.checkedOutAt,
+        },
+        activity: activity(
+          "checkout",
+          "Check-out completed",
+          "Departure confirmed and the room was returned to housekeeping.",
+          result.reservation.id,
+        ),
+      });
+      dispatch({ type: "checkout/add", record: result.checkOut });
     },
     [],
   );
@@ -814,6 +846,7 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
       ready,
       dispatch,
       submitGuestRegistration,
+      submitGuestCheckout,
       markUnderReview,
       approveRegistration,
       confirmArrival,
@@ -836,6 +869,7 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
       data,
       ready,
       submitGuestRegistration,
+      submitGuestCheckout,
       markUnderReview,
       approveRegistration,
       confirmArrival,

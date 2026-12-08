@@ -42,6 +42,9 @@ import { FileDropzone } from "@/components/ui/file-dropzone";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { movietelleApi } from "@/services/api";
+import { uploadRegistrationIdDocument } from "@/services/http/id-document-upload";
+
+const USE_MOCK_API = process.env.NEXT_PUBLIC_API_URL === "mock";
 
 const idTypes = [
   "Philippine ID",
@@ -162,6 +165,7 @@ export function RegistrationWizard({ token }: { token: string }) {
   const [step, setStep] = useState(0);
   const [initialized, setInitialized] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [idFile, setIdFile] = useState<File | null>(null);
 
   useEffect(() => {
     if (!ready || !reservation || !guest) {
@@ -262,12 +266,26 @@ export function RegistrationWizard({ token }: { token: string }) {
     if (!reservation) {
       return;
     }
+    const identification = { ...formValues.identification };
+    let documentKey = existingRegistration?.identification.documentKey ?? null;
+    if (idFile && !USE_MOCK_API) {
+      const uploaded = await uploadRegistrationIdDocument(
+        normalizedToken,
+        idFile,
+      );
+      identification.documentName = uploaded.documentName;
+      documentKey = uploaded.key;
+    }
     await submitGuestRegistration(
       toRegistration({
-        values: formValues,
+        values: {
+          ...formValues,
+          identification,
+        },
         reservation,
         token: normalizedToken,
         existingId: existingRegistration?.id,
+        documentKey,
       }),
     );
     try {
@@ -629,7 +647,8 @@ export function RegistrationWizard({ token }: { token: string }) {
                 >
                   <FileDropzone
                     value={identification.documentName}
-                    onChange={(file) =>
+                    onChange={(file) => {
+                      setIdFile(file);
                       setValue(
                         "identification.documentName",
                         file?.name ?? "",
@@ -637,8 +656,8 @@ export function RegistrationWizard({ token }: { token: string }) {
                           shouldValidate: true,
                           shouldDirty: true,
                         },
-                      )
-                    }
+                      );
+                    }}
                   />
                 </Field>
                 <Field
@@ -660,8 +679,10 @@ export function RegistrationWizard({ token }: { token: string }) {
                 >
                   Only assigned staff can review this document, and only to
                   verify your registration. It is never shared with other
-                  guests. In this prototype the filename is stored locally in
-                  your browser — no file is uploaded.
+                  guests.
+                  {USE_MOCK_API
+                    ? " In mock mode the filename is stored locally in your browser — no file is uploaded."
+                    : " Your ID is uploaded securely for staff review when you submit."}
                 </Alert>
               </div>
             ) : null}

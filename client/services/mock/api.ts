@@ -3,7 +3,11 @@ import type {
   CheckInContext,
   MovietelleApi,
 } from "@/services/contracts";
-import type { Registration, Reservation } from "@/types/domain";
+import type {
+  CheckOutRecord,
+  Registration,
+  Reservation,
+} from "@/types/domain";
 import { createSeedData } from "./seed";
 import { getMockApiData } from "./runtime-state";
 
@@ -102,6 +106,39 @@ export const mockApi: MovietelleApi = {
       status: "submitted",
       submittedAt: new Date().toISOString(),
     };
+  },
+
+  async requestIdDocumentUpload({ fileName }) {
+    await delay(SIMULATED_LATENCY_MS);
+    return {
+      uploadUrl: "mock://upload",
+      key: `mock/${fileName}`,
+      documentName: fileName,
+    };
+  },
+
+  async completeCheckout({ token, notes, inventoryConfirmed }) {
+    await delay(SIMULATED_LATENCY_MS);
+    const context = await this.getCheckInContext(token);
+    if (context.reservation.operationalStatus !== "checked_in") {
+      fail("invalid");
+    }
+    const completedAt = new Date().toISOString();
+    const reservation: Reservation = {
+      ...context.reservation,
+      operationalStatus: "checked_out",
+      lifecycleStatus: "CHECKED_OUT",
+      checkedOutAt: completedAt,
+    };
+    const checkOut: CheckOutRecord = {
+      id: `cout-${reservation.id}-${Date.now()}`,
+      reservationId: reservation.id,
+      completedAt,
+      completedBy: "Guest portal",
+      inventoryConfirmed: inventoryConfirmed === true,
+      notes: notes?.trim() || "Departure confirmed in the guest portal.",
+    };
+    return { reservation, checkOut };
   },
 
   async getSnapshot() {

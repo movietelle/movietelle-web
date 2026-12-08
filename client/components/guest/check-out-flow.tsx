@@ -40,7 +40,7 @@ const checkoutSchema = z.object({
 type CheckoutValues = z.infer<typeof checkoutSchema>;
 
 export function CheckOutFlow({ token }: { token: string }) {
-  const { data, ready, completeCheckout } = useMockData();
+  const { data, ready, submitGuestCheckout } = useMockData();
   const { toast } = useToast();
   const normalizedToken = token.trim().toLowerCase();
   const contextQuery = useQuery({
@@ -66,11 +66,15 @@ export function CheckOutFlow({ token }: { token: string }) {
   });
   const [done, setDone] = useState(false);
 
-  const onSubmit = handleSubmit(async (_values) => {
+  const onSubmit = handleSubmit(async (values) => {
     if (!reservation) {
       return;
     }
-    completeCheckout(reservation.id);
+    await submitGuestCheckout({
+      token: normalizedToken,
+      notes: values.notes,
+      inventoryConfirmed: values.inventory,
+    });
     toast.success("Check-out confirmed", {
       description:
         "Your departure has been recorded. Staff will verify the unit.",

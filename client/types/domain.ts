@@ -266,6 +266,7 @@ export interface Registration {
     type: string;
     number: string;
     documentName: string;
+    documentKey?: string | null;
     notes: string;
   };
   agreements: {

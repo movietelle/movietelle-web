@@ -1,4 +1,12 @@
-import type { AppData, Guest, Property, Registration, Reservation, Room } from "@/types/domain";
+import type {
+  AppData,
+  CheckOutRecord,
+  Guest,
+  Property,
+  Registration,
+  Reservation,
+  Room,
+} from "@/types/domain";
 
 /**
  * Contract for the Express + TypeScript API.
@@ -24,6 +32,16 @@ export interface MovietelleApi {
     token: string;
     registration: Registration;
   }): Promise<Registration>;
+  requestIdDocumentUpload(input: {
+    token: string;
+    fileName: string;
+    contentType: string;
+  }): Promise<{ uploadUrl: string; key: string; documentName: string }>;
+  completeCheckout(input: {
+    token: string;
+    notes?: string;
+    inventoryConfirmed?: boolean;
+  }): Promise<{ reservation: Reservation; checkOut: CheckOutRecord }>;
   getSnapshot(): Promise<AppData>;
 }
 

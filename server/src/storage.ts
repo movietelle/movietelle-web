@@ -4,10 +4,42 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { randomUUID } from "node:crypto";
 
 const BUCKET = "uploads";
+const PRESIGN_SECONDS = 15 * 60;
 
 const s3 = new S3Client({ forcePathStyle: true });
+
+const ALLOWED_UPLOAD_TYPES = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+]);
+
+export function registrationDocumentKey(
+  token: string,
+  fileName: string,
+): string {
+  const safeName = fileName.replace(/[^\w.-]+/g, "_").slice(0, 120);
+  return `registrations/${token}/${randomUUID()}-${safeName}`;
+}
+
+export async function createRegistrationUploadUrl(input: {
+  key: string;
+  contentType: string;
+}): Promise<string> {
+  if (!ALLOWED_UPLOAD_TYPES.has(input.contentType)) {
+    throw new Error("Unsupported content type for ID upload.");
+  }
+  const command = new PutObjectCommand({
+    Bucket: BUCKET,
+    Key: input.key,
+    ContentType: input.contentType,
+  });
+  return getSignedUrl(s3, command, { expiresIn: PRESIGN_SECONDS });
+}
 
 export async function smokeObjectStorage(): Promise<{ key: string; body: string }> {
   const key = `smoke/${Date.now()}.txt`;

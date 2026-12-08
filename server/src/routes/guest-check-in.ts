@@ -1,5 +1,10 @@
 import { Router } from "express";
 import { pool } from "../db.js";
+import { loadCheckInRow } from "../guest/check-in-query.js";
+import {
+  createRegistrationUploadUrl,
+  registrationDocumentKey,
+} from "../storage.js";
 import {
   bookingError,
   bookingErrorMessages,
@@ -7,38 +12,11 @@ import {
   normalizeToken,
 } from "./booking-errors.js";
 
-type ReservationRow = {
-  reservation_id: string;
-  reservation_payload: Record<string, unknown>;
-  guest_payload: unknown;
-  property_payload: unknown;
-  room_payload: unknown;
-  booking_status: string;
-  operational_status: string;
-  registration_payload: Record<string, unknown> | null;
-};
-
-async function loadCheckInRow(token: string): Promise<ReservationRow | null> {
-  const result = await pool.query<ReservationRow>(
-    `SELECT
-       r.id AS reservation_id,
-       r.payload AS reservation_payload,
-       g.payload AS guest_payload,
-       p.payload AS property_payload,
-       rm.payload AS room_payload,
-       r.booking_status,
-       r.operational_status,
-       reg.payload AS registration_payload
-     FROM reservations r
-     JOIN guests g ON g.id = r.guest_id
-     JOIN properties p ON p.id = r.property_id
-     JOIN rooms rm ON rm.id = r.room_id
-     LEFT JOIN registrations reg ON reg.reservation_id = r.id
-     WHERE r.token = $1`,
-    [token],
-  );
-  return result.rows[0] ?? null;
-}
+const allowedUploadTypes = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+]);
 
 export const guestCheckInRouter = Router();
 
@@ -205,6 +183,148 @@ guestCheckInRouter.post("/check-in/:token/registration", async (req, res) => {
       error: {
         code: "invalid",
         message: "Unable to submit registration right now.",
+      },
+    });
+  }
+});
+
+guestCheckInRouter.post("/check-in/:token/id-upload", async (req, res) => {
+  const token = normalizeToken(String(req.params.token ?? ""));
+  if (!token) {
+    return res
+      .status(400)
+      .json(bookingError("invalid", bookingErrorMessages.invalid));
+  }
+
+  const body = req.body as { contentType?: string; fileName?: string };
+  const contentType =
+    typeof body.contentType === "string" ? body.contentType : "";
+  const fileName = typeof body.fileName === "string" ? body.fileName : "";
+
+  if (!fileName || !allowedUploadTypes.has(contentType)) {
+    return res
+      .status(400)
+      .json(bookingError("invalid", bookingErrorMessages.invalid));
+  }
+
+  try {
+    const row = await loadCheckInRow(token);
+    if (!row) {
+      return res
+        .status(404)
+        .json(bookingError("invalid", bookingErrorMessages.invalid));
+    }
+
+    if (isReservationExpired(row.booking_status, row.operational_status)) {
+      return res
+        .status(410)
+        .json(bookingError("expired", bookingErrorMessages.expired));
+    }
+
+    const key = registrationDocumentKey(token, fileName);
+    const uploadUrl = await createRegistrationUploadUrl({ key, contentType });
+
+    return res.json({
+      uploadUrl,
+      key,
+      documentName: fileName,
+    });
+  } catch (error) {
+    console.error("id upload presign failed", error);
+    return res.status(500).json({
+      error: {
+        code: "invalid",
+        message: "Unable to prepare ID upload right now.",
+      },
+    });
+  }
+});
+
+guestCheckInRouter.post("/check-in/:token/checkout", async (req, res) => {
+  const token = normalizeToken(String(req.params.token ?? ""));
+  if (!token) {
+    return res
+      .status(400)
+      .json(bookingError("invalid", bookingErrorMessages.invalid));
+  }
+
+  const body = req.body as { notes?: string; inventoryConfirmed?: boolean };
+  const notes = typeof body.notes === "string" ? body.notes.slice(0, 500) : "";
+  const inventoryConfirmed = body.inventoryConfirmed === true;
+
+  try {
+    const row = await loadCheckInRow(token);
+    if (!row) {
+      return res
+        .status(404)
+        .json(bookingError("invalid", bookingErrorMessages.invalid));
+    }
+
+    if (isReservationExpired(row.booking_status, row.operational_status)) {
+      return res
+        .status(410)
+        .json(bookingError("expired", bookingErrorMessages.expired));
+    }
+
+    if (row.operational_status !== "checked_in") {
+      return res.status(409).json(
+        bookingError(
+          "invalid",
+          "Check-out is only available after you have checked in.",
+        ),
+      );
+    }
+
+    const completedAt = new Date().toISOString();
+    const updatedReservation = {
+      ...row.reservation_payload,
+      operationalStatus: "checked_out",
+      lifecycleStatus: "CHECKED_OUT",
+      checkedOutAt: completedAt,
+    };
+    const checkOut = {
+      id: `cout-${row.reservation_id}-${Date.now()}`,
+      reservationId: row.reservation_id,
+      completedAt,
+      completedBy: "Guest portal",
+      inventoryConfirmed,
+      notes: notes || "Departure confirmed in the guest portal.",
+    };
+
+    const roomPayload = {
+      ...(row.room_payload as Record<string, unknown>),
+      status: "vacant",
+      readinessNote: "Awaiting housekeeping after guest departure",
+    };
+
+    await pool.query("BEGIN");
+    try {
+      await pool.query(
+        `UPDATE reservations
+         SET operational_status = $1, payload = $2::jsonb
+         WHERE id = $3`,
+        ["checked_out", JSON.stringify(updatedReservation), row.reservation_id],
+      );
+      await pool.query(
+        `UPDATE rooms SET payload = $1::jsonb WHERE id = $2`,
+        [JSON.stringify(roomPayload), row.room_id],
+      );
+      await pool.query("COMMIT");
+    } catch (error) {
+      await pool.query("ROLLBACK");
+      throw error;
+    }
+
+    return res.json({
+      reservation: updatedReservation,
+      checkOut,
+    });
+  } catch (error) {
+    console.error("guest checkout failed", error);
+    return res.status(500).json({
+      error: {
+        code: "invalid",
+        message: "Unable to complete check-out right now.",
       },
     });
   }
