@@ -76,6 +76,7 @@ export type ProcessPaymentResult =
   | { ok: false; message: string };
 
 const STORAGE_KEY = "movietelle:prototype-data:v1";
+const USE_MOCK_API = process.env.NEXT_PUBLIC_API_URL === "mock";
 
 interface MockDataContextValue {
   data: AppData;
@@ -203,7 +204,9 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
   const today = useToday();
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    let cancelled = false;
+
+    const hydrateFromStorage = () => {
       try {
         const stored = window.localStorage.getItem(STORAGE_KEY);
         if (stored) {
@@ -215,9 +218,36 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // Corrupted prototype data is ignored; the seed remains usable.
       }
-      setReady(true);
+    };
+
+    const init = async () => {
+      if (!USE_MOCK_API) {
+        try {
+          const snapshot = await movietelleApi.getSnapshot();
+          if (!cancelled) {
+            dispatch({ type: "hydrate", data: normalizeStoredData(snapshot) });
+            setReady(true);
+            return;
+          }
+        } catch {
+          // Fall back to local prototype storage when the API is unreachable.
+        }
+      }
+
+      if (!cancelled) {
+        hydrateFromStorage();
+        setReady(true);
+      }
+    };
+
+    const timer = window.setTimeout(() => {
+      void init();
     }, 0);
-    return () => window.clearTimeout(timer);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, []);
 
   useEffect(() => {

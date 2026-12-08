@@ -22,7 +22,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint .",
     "format": "biome format --write .",
-    "format:check": "biome format ."
+    "format:check": "biome format .",
+    "export-snapshot": "node scripts/export-app-snapshot.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1186.0",

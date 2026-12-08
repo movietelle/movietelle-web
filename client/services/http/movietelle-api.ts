@@ -72,6 +72,10 @@ export const httpMovietelleApi: MovietelleApi = {
   },
 
   async getSnapshot() {
-    throw new Error("getSnapshot is not implemented on the API yet.");
+    const response = await fetch(`${API_BASE}/api/snapshot`);
+    if (!response.ok) {
+      throw new Error("Unable to load application snapshot.");
+    }
+    return (await response.json()) as AppData;
   },
 };
