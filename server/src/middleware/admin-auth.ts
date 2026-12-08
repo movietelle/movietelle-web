@@ -28,8 +28,10 @@ export async function requireAdminAuth(
   }
 
   try {
+    const authOrigin = new URL(env.auth.baseUrl).origin;
     await jwtVerify(header.slice("Bearer ".length), getJwks(), {
-      issuer: env.auth.baseUrl.replace(/\/$/, ""),
+      issuer: authOrigin,
+      audience: authOrigin,
     });
     next();
   } catch {

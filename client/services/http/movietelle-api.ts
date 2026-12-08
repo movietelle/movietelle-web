@@ -10,6 +10,7 @@ import type {
   Registration,
   Reservation,
 } from "@/types/domain";
+import { adminApiFetch } from "@/services/http/admin-fetch";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ??
@@ -38,7 +39,7 @@ async function postStaffReservationAction(
   reservationId: string,
   action: string,
 ): Promise<StaffReservationActionResult> {
-  const response = await fetch(
+  const response = await adminApiFetch(
     `${API_BASE}/api/staff/reservations/${encodeURIComponent(reservationId)}/${action}`,
     { method: "POST" },
   );
@@ -150,7 +151,7 @@ export const httpMovietelleApi: MovietelleApi = {
   },
 
   async getSnapshot() {
-    const response = await fetch(`${API_BASE}/api/snapshot`);
+    const response = await adminApiFetch(`${API_BASE}/api/snapshot`);
     if (!response.ok) {
       throw new Error("Unable to load application snapshot.");
     }

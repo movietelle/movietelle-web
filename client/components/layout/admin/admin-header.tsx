@@ -6,6 +6,7 @@ import { Bell, Menu } from "lucide-react";
 import { adminNavSections } from "@/components/layout/nav-config";
 import { HeaderSearch } from "@/components/layout/header-search";
 import { useMockData } from "@/components/providers/mock-data-provider";
+import { StaffAuthActions } from "@/components/auth/staff-auth-actions";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu } from "@/components/ui/dropdown";
 
@@ -94,6 +95,7 @@ export function AdminHeader({
       </Suspense>
       <div className="ml-auto flex items-center gap-2">
         <HeaderSearch />
+        <StaffAuthActions />
         <Notifications />
         <Button
           size="sm"
