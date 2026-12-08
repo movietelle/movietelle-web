@@ -13,24 +13,32 @@
   },
   "license": "ISC",
   "author": "",
-  "type": "commonjs",
-  "main": "dist/index.js",
+  "type": "module",
+  "main": "dist/src/index.js",
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
-    "start": "node dist/index.js",
+    "start": "node dist/src/index.js",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint .",
     "format": "biome format --write .",
     "format:check": "biome format ."
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1186.0",
+    "@neon/config": "^1.14.18",
+    "@neon/env": "^2.1.21",
+    "@neon/realtime": "^0.2.3",
     "dotenv": "^18.0.10",
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "pg": "^8.23.1",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }

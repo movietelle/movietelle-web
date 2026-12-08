@@ -1,4 +1,5 @@
 import express from "express";
+import { authConfig, helloFunctionUrl, runNeonSmokeTests } from "./neon-services.js";
 
 const app = express();
 
@@ -10,6 +11,26 @@ app.get("/", (_req, res) => {
 
 app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
+});
+
+app.get("/api/neon/config", (_req, res) => {
+  try {
+    res.json({
+      auth: authConfig(),
+      helloFunctionUrl: helloFunctionUrl(),
+      uploadsBucket: "uploads",
+      realtimeUrl: process.env.NEON_REALTIME_URL,
+      aiGatewayBaseUrl: process.env.NEON_AI_GATEWAY_BASE_URL,
+    });
+  } catch (error) {
+    res.status(500).json({ error: String(error) });
+  }
+});
+
+app.get("/api/neon/smoke", async (_req, res) => {
+  const services = await runNeonSmokeTests();
+  const ok = Object.values(services).every((entry) => entry.ok);
+  res.status(ok ? 200 : 503).json({ ok, services });
 });
 
 export default app;

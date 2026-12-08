@@ -2,3 +2,5 @@
 /dist
 .env
 
+.neon
+.env.local

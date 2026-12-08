@@ -2,12 +2,14 @@
   "compilerOptions": {
     "target": "ES2022",
     "module": "node16",
-    "rootDir": "src",
+    "moduleResolution": "node16",
+    "rootDir": ".",
     "outDir": "dist",
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "strict": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts", "neon.ts"],
+  "exclude": ["hello.ts", "node_modules", "dist"]
 }
