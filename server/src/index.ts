@@ -1,6 +1,7 @@
 import "./load-env.js";
 import "./env.js";
 import app from "./app.js";
+import { prepareDatabase } from "./db/prepare.js";
 import { closeNeonClients } from "./neon-services.js";
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
@@ -10,6 +11,8 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 }
 
 const port = Number(process.env.PORT ?? 3001);
+
+await prepareDatabase();
 
 app.listen(port, () => {
   console.log(`Server listening on http://localhost:${port}`);

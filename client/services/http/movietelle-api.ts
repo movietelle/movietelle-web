@@ -1,0 +1,58 @@
+import type {
+  BookingVerificationError,
+  CheckInContext,
+  MovietelleApi,
+} from "@/services/contracts";
+import type { AppData, Registration, Reservation } from "@/types/domain";
+
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ??
+  "http://localhost:3001";
+
+async function parseBookingError(
+  response: Response,
+): Promise<BookingVerificationError> {
+  const body = (await response.json().catch(() => null)) as {
+    error?: BookingVerificationError;
+  } | null;
+  if (body?.error?.code) {
+    return body.error;
+  }
+  return {
+    code: response.status === 404 ? "invalid" : "not_found",
+    message: "Unable to verify this booking link.",
+  };
+}
+
+function throwBookingError(error: BookingVerificationError): never {
+  throw Object.assign(new Error(error.message), { code: error.code });
+}
+
+export const httpMovietelleApi: MovietelleApi = {
+  async getCheckInContext(token) {
+    const response = await fetch(
+      `${API_BASE}/api/guest/check-in/${encodeURIComponent(token)}`,
+    );
+    if (!response.ok) {
+      throwBookingError(await parseBookingError(response));
+    }
+    return (await response.json()) as CheckInContext;
+  },
+
+  async getBookingByToken(token) {
+    const context = await this.getCheckInContext(token);
+    return context.reservation;
+  },
+
+  async verifyBooking() {
+    throw new Error("verifyBooking is not implemented on the API yet.");
+  },
+
+  async submitRegistration() {
+    throw new Error("submitRegistration is not implemented on the API yet.");
+  },
+
+  async getSnapshot() {
+    throw new Error("getSnapshot is not implemented on the API yet.");
+  },
+};

@@ -41,7 +41,7 @@ import { Field } from "@/components/ui/field";
 import { FileDropzone } from "@/components/ui/file-dropzone";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { mockApi } from "@/services/mock/api";
+import { movietelleApi } from "@/services/api";
 
 const idTypes = [
   "Philippine ID",
@@ -124,29 +124,17 @@ function ReviewRow({
 export function RegistrationWizard({ token }: { token: string }) {
   const { data, ready, submitGuestRegistration } = useMockData();
   const normalizedToken = token.trim().toLowerCase();
-  const verification = useQuery({
-    queryKey: ["booking", normalizedToken],
-    queryFn: () => mockApi.getBookingByToken(normalizedToken),
+  const contextQuery = useQuery({
+    queryKey: ["check-in-context", normalizedToken],
+    queryFn: () => movietelleApi.getCheckInContext(normalizedToken),
     enabled: Boolean(normalizedToken),
     retry: false,
   });
 
-  const reservation = useMemo(
-    () => data.reservations.find((item) => item.token === normalizedToken),
-    [data.reservations, normalizedToken],
-  );
-  const guest = useMemo(
-    () => data.guests.find((item) => item.id === reservation?.guestId),
-    [data.guests, reservation?.guestId],
-  );
-  const property = useMemo(
-    () => data.properties.find((item) => item.id === reservation?.propertyId),
-    [data.properties, reservation?.propertyId],
-  );
-  const room = useMemo(
-    () => data.rooms.find((item) => item.id === reservation?.roomId),
-    [data.rooms, reservation?.roomId],
-  );
+  const reservation = contextQuery.data?.reservation;
+  const guest = contextQuery.data?.guest;
+  const property = contextQuery.data?.property;
+  const room = contextQuery.data?.room;
   const existingRegistration = useMemo(
     () =>
       data.registrations.find((item) => item.reservationId === reservation?.id),
@@ -308,12 +296,11 @@ export function RegistrationWizard({ token }: { token: string }) {
     [goNext, step, submitRegistration],
   );
 
-  if (verification.isPending || !ready) {
+  if (contextQuery.isPending || !ready) {
     return <WizardSkeleton />;
   }
   if (
-    verification.isError ||
-    !verification.data ||
+    contextQuery.isError ||
     !reservation ||
     !guest ||
     !property ||

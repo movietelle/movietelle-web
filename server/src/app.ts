@@ -1,9 +1,17 @@
+import cors from "cors";
 import express from "express";
+import { guestCheckInRouter } from "./routes/guest-check-in.js";
 import { authConfig, helloFunctionUrl, runNeonSmokeTests } from "./neon-services.js";
 
 const app = express();
 
+app.use(
+  cors({
+    origin: process.env.CORS_ORIGIN ?? "http://localhost:3000",
+  }),
+);
 app.use(express.json());
+app.use("/api/guest", guestCheckInRouter);
 
 app.get("/", (_req, res) => {
   res.json({ message: "Movietelle self check-in API" });

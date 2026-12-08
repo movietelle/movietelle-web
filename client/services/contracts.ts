@@ -1,10 +1,16 @@
-import type { AppData, Registration, Reservation } from "@/types/domain";
+import type { AppData, Guest, Property, Registration, Reservation, Room } from "@/types/domain";
 
 /**
- * Contract for the future Express + TypeScript API.
- * The prototype implements it with local mock data; no credentials or
- * authorization decisions are made in the browser.
+ * Contract for the Express + TypeScript API.
+ * The prototype implements it with local mock data when NEXT_PUBLIC_API_URL=mock.
  */
+export interface CheckInContext {
+  reservation: Reservation;
+  guest: Guest;
+  property: Property;
+  room: Room;
+}
+
 export interface MovietelleApi {
   verifyBooking(input: {
     reference: string;
@@ -12,6 +18,7 @@ export interface MovietelleApi {
     propertyId?: string;
   }): Promise<Reservation>;
   getBookingByToken(token: string): Promise<Reservation>;
+  getCheckInContext(token: string): Promise<CheckInContext>;
   submitRegistration(input: {
     token: string;
     registration: Registration;

@@ -1,5 +1,6 @@
 import type {
   BookingVerificationError,
+  CheckInContext,
   MovietelleApi,
 } from "@/services/contracts";
 import type { Registration, Reservation } from "@/types/domain";
@@ -54,21 +55,37 @@ export const mockApi: MovietelleApi = {
   },
 
   async getBookingByToken(token) {
+    const context = await this.getCheckInContext(token);
+    return context.reservation;
+  },
+
+  async getCheckInContext(token): Promise<CheckInContext> {
     await delay(SIMULATED_LATENCY_MS);
-    const { reservations } = getMockApiData() ?? createSeedData();
-    const match = reservations.find(
-      (reservation) => reservation.token === normalize(token),
+    const snapshot = getMockApiData() ?? createSeedData();
+    const normalized = normalize(token);
+    const reservation = snapshot.reservations.find(
+      (item) => item.token === normalized,
     );
-    if (!match) {
+    if (!reservation) {
       fail("invalid");
     }
     if (
-      match.bookingStatus === "cancelled" ||
-      match.operationalStatus === "expired"
+      reservation.bookingStatus === "cancelled" ||
+      reservation.operationalStatus === "expired"
     ) {
       fail("expired");
     }
-    return match;
+    const guest =
+      snapshot.guests.find((item) => item.id === reservation.guestId) ?? null;
+    const property =
+      snapshot.properties.find((item) => item.id === reservation.propertyId) ??
+      null;
+    const room =
+      snapshot.rooms.find((item) => item.id === reservation.roomId) ?? null;
+    if (!guest || !property || !room) {
+      fail("invalid");
+    }
+    return { reservation, guest, property, room };
   },
 
   async submitRegistration({ token, registration }): Promise<Registration> {
