@@ -323,9 +323,10 @@ export function CheckOutView() {
                   variant="primary"
                   size="sm"
                   onClick={() => {
-                    completeCheckout(selected.reservation.id);
-                    toast.success("Check-out completed", {
-                      description: `${selected.guest.fullName}'s departure is recorded.`,
+                    void completeCheckout(selected.reservation.id).then(() => {
+                      toast.success("Check-out completed", {
+                        description: `${selected.guest.fullName}'s departure is recorded.`,
+                      });
                     });
                   }}
                 >

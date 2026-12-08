@@ -1,5 +1,6 @@
 import type {
   AppData,
+  CheckInRecord,
   CheckOutRecord,
   Guest,
   Property,
@@ -42,7 +43,26 @@ export interface MovietelleApi {
     notes?: string;
     inventoryConfirmed?: boolean;
   }): Promise<{ reservation: Reservation; checkOut: CheckOutRecord }>;
+  markReservationUnderReview(
+    reservationId: string,
+  ): Promise<StaffReservationActionResult>;
+  approveReservation(
+    reservationId: string,
+  ): Promise<StaffReservationActionResult>;
+  confirmReservationArrival(
+    reservationId: string,
+  ): Promise<StaffReservationActionResult>;
+  completeStaffCheckout(
+    reservationId: string,
+  ): Promise<StaffReservationActionResult>;
   getSnapshot(): Promise<AppData>;
+}
+
+export interface StaffReservationActionResult {
+  reservation: Reservation;
+  registration?: Registration | null;
+  checkIn?: CheckInRecord;
+  checkOut?: CheckOutRecord;
 }
 
 export interface BookingVerificationError {

@@ -143,8 +143,9 @@ export function ReservationDetailDrawer({
               variant="secondary"
               size="sm"
               onClick={() => {
-                markUnderReview(reservation.id);
-                toast.info("Registration sent for review");
+                void markUnderReview(reservation.id).then(() => {
+                  toast.info("Registration sent for review");
+                });
               }}
             >
               Mark under review
@@ -159,10 +160,11 @@ export function ReservationDetailDrawer({
                 canApprove ? undefined : approvalEligibility.reasons.join(" ")
               }
               onClick={() => {
-                approveRegistration(reservation.id);
-                toast.success("Access instructions released", {
-                  description:
-                    "Registration approved. The guest can now view manual access details.",
+                void approveRegistration(reservation.id).then(() => {
+                  toast.success("Access instructions released", {
+                    description:
+                      "Registration approved. The guest can now view manual access details.",
+                  });
                 });
               }}
             >
@@ -174,9 +176,10 @@ export function ReservationDetailDrawer({
               variant="primary"
               size="sm"
               onClick={() => {
-                confirmArrival(reservation.id);
-                toast.success("Arrival confirmed", {
-                  description: `${guest.fullName} is now checked in. Registration status is unchanged.`,
+                void confirmArrival(reservation.id).then(() => {
+                  toast.success("Arrival confirmed", {
+                    description: `${guest.fullName} is now checked in. Registration status is unchanged.`,
+                  });
                 });
               }}
             >
@@ -188,8 +191,9 @@ export function ReservationDetailDrawer({
               variant="primary"
               size="sm"
               onClick={() => {
-                completeCheckout(reservation.id);
-                toast.success("Check-out completed");
+                void completeCheckout(reservation.id).then(() => {
+                  toast.success("Check-out completed");
+                });
               }}
             >
               Complete check-out

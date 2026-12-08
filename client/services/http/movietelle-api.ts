@@ -2,6 +2,7 @@ import type {
   BookingVerificationError,
   CheckInContext,
   MovietelleApi,
+  StaffReservationActionResult,
 } from "@/services/contracts";
 import type {
   AppData,
@@ -31,6 +32,25 @@ async function parseBookingError(
 
 function throwBookingError(error: BookingVerificationError): never {
   throw Object.assign(new Error(error.message), { code: error.code });
+}
+
+async function postStaffReservationAction(
+  reservationId: string,
+  action: string,
+): Promise<StaffReservationActionResult> {
+  const response = await fetch(
+    `${API_BASE}/api/staff/reservations/${encodeURIComponent(reservationId)}/${action}`,
+    { method: "POST" },
+  );
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as {
+      error?: { message?: string };
+    } | null;
+    throw new Error(
+      body?.error?.message ?? "Unable to update this reservation.",
+    );
+  }
+  return (await response.json()) as StaffReservationActionResult;
 }
 
 export const httpMovietelleApi: MovietelleApi = {
@@ -111,6 +131,22 @@ export const httpMovietelleApi: MovietelleApi = {
       reservation: Reservation;
       checkOut: CheckOutRecord;
     };
+  },
+
+  async markReservationUnderReview(reservationId) {
+    return postStaffReservationAction(reservationId, "under-review");
+  },
+
+  async approveReservation(reservationId) {
+    return postStaffReservationAction(reservationId, "approve");
+  },
+
+  async confirmReservationArrival(reservationId) {
+    return postStaffReservationAction(reservationId, "confirm-arrival");
+  },
+
+  async completeStaffCheckout(reservationId) {
+    return postStaffReservationAction(reservationId, "checkout");
   },
 
   async getSnapshot() {

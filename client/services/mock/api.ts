@@ -141,6 +141,102 @@ export const mockApi: MovietelleApi = {
     return { reservation, checkOut };
   },
 
+  async markReservationUnderReview(reservationId) {
+    await delay(SIMULATED_LATENCY_MS);
+    const snapshot = getMockApiData() ?? createSeedData();
+    const reservation = snapshot.reservations.find(
+      (item) => item.id === reservationId,
+    );
+    if (!reservation) {
+      fail("not_found");
+    }
+    return {
+      reservation: {
+        ...reservation,
+        registrationStatus: "under_review",
+        operationalStatus: "under_review",
+      },
+    };
+  },
+
+  async approveReservation(reservationId) {
+    await delay(SIMULATED_LATENCY_MS);
+    const snapshot = getMockApiData() ?? createSeedData();
+    const reservation = snapshot.reservations.find(
+      (item) => item.id === reservationId,
+    );
+    if (!reservation) {
+      fail("not_found");
+    }
+    const releasedAt = new Date().toISOString();
+    return {
+      reservation: {
+        ...reservation,
+        registrationStatus: "approved",
+        operationalStatus: "ready_for_arrival",
+        accessReleasedAt: releasedAt,
+      },
+    };
+  },
+
+  async confirmReservationArrival(reservationId) {
+    await delay(SIMULATED_LATENCY_MS);
+    const snapshot = getMockApiData() ?? createSeedData();
+    const reservation = snapshot.reservations.find(
+      (item) => item.id === reservationId,
+    );
+    if (!reservation) {
+      fail("not_found");
+    }
+    const confirmedAt = new Date().toISOString();
+    return {
+      reservation: {
+        ...reservation,
+        operationalStatus: "checked_in",
+        lifecycleStatus: "CHECKED_IN",
+        arrivalConfirmedAt: confirmedAt,
+        checkedInAt: confirmedAt,
+      },
+      checkIn: {
+        id: `cin-${reservationId}-${Date.now()}`,
+        reservationId,
+        confirmedAt,
+        confirmedBy: "Front desk · You",
+        method: "Mobile link",
+        accessReleased: true,
+        notes: "Arrival confirmed from the operations queue.",
+      },
+    };
+  },
+
+  async completeStaffCheckout(reservationId) {
+    await delay(SIMULATED_LATENCY_MS);
+    const snapshot = getMockApiData() ?? createSeedData();
+    const reservation = snapshot.reservations.find(
+      (item) => item.id === reservationId,
+    );
+    if (!reservation) {
+      fail("not_found");
+    }
+    const completedAt = new Date().toISOString();
+    return {
+      reservation: {
+        ...reservation,
+        operationalStatus: "checked_out",
+        lifecycleStatus: "CHECKED_OUT",
+        checkedOutAt: completedAt,
+      },
+      checkOut: {
+        id: `cout-${reservationId}-${Date.now()}`,
+        reservationId,
+        completedAt,
+        completedBy: "Front desk · You",
+        inventoryConfirmed: true,
+        notes: "Departure confirmed from the operations queue.",
+      },
+    };
+  },
+
   async getSnapshot() {
     await delay(SIMULATED_LATENCY_MS);
     return getMockApiData() ?? createSeedData();

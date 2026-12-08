@@ -88,10 +88,10 @@ interface MockDataContextValue {
     notes: string;
     inventoryConfirmed: boolean;
   }) => Promise<void>;
-  markUnderReview: (reservationId: string) => void;
-  approveRegistration: (reservationId: string) => void;
-  confirmArrival: (reservationId: string) => void;
-  completeCheckout: (reservationId: string) => void;
+  markUnderReview: (reservationId: string) => Promise<void>;
+  approveRegistration: (reservationId: string) => Promise<void>;
+  confirmArrival: (reservationId: string) => Promise<void>;
+  completeCheckout: (reservationId: string) => Promise<void>;
   cancelReservation: (reservationId: string) => void;
   updateGuest: (guest: Guest) => void;
   upsertProperty: (property: Property) => void;
@@ -325,7 +325,42 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
-  const markUnderReview = useCallback((reservationId: string) => {
+  const markUnderReview = useCallback(async (reservationId: string) => {
+    if (!USE_MOCK_API) {
+      const result = await movietelleApi.markReservationUnderReview(
+        reservationId,
+      );
+      dispatch({
+        type: "reservation/update",
+        id: reservationId,
+        patch: {
+          registrationStatus: result.reservation.registrationStatus,
+          operationalStatus: result.reservation.operationalStatus,
+        },
+        activity: activity(
+          "registration",
+          "Registration under review",
+          "A staff member opened a registration for review.",
+          reservationId,
+        ),
+      });
+      if (result.registration) {
+        dispatch({
+          type: "registration/review",
+          id: result.registration.id,
+          status: "under_review",
+          reviewNote: "Pending staff verification.",
+        });
+      } else {
+        dispatch({
+          type: "registration/review",
+          id: `reg-${reservationId}`,
+          status: "under_review",
+          reviewNote: "Pending staff verification.",
+        });
+      }
+      return;
+    }
     dispatch({
       type: "reservation/update",
       id: reservationId,
@@ -349,21 +384,44 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const approveRegistration = useCallback(
-    (reservationId: string) => {
+    async (reservationId: string) => {
       const reservation = data.reservations.find(
         (item) => item.id === reservationId,
       );
       if (!reservation || reservation.registrationStatus !== "under_review") {
         return;
       }
-      // Approval clears the identity-review condition; other conditions still
-      // have to pass before access can be released.
       const eligibility = accessEligibility(
         data,
         { ...reservation, registrationStatus: "approved" },
         today || reservation.checkIn,
       );
       if (!eligibility.allowed) {
+        return;
+      }
+      if (!USE_MOCK_API) {
+        const result = await movietelleApi.approveReservation(reservationId);
+        dispatch({
+          type: "registration/review",
+          id: result.registration?.id ?? `reg-${reservationId}`,
+          status: "approved",
+          reviewNote: null,
+        });
+        dispatch({
+          type: "reservation/update",
+          id: reservationId,
+          patch: {
+            registrationStatus: result.reservation.registrationStatus,
+            operationalStatus: result.reservation.operationalStatus,
+            accessReleasedAt: result.reservation.accessReleasedAt,
+          },
+          activity: activity(
+            "arrival",
+            "Access instructions released",
+            "Registration approved and manual access details unlocked.",
+            reservationId,
+          ),
+        });
         return;
       }
       dispatch({
@@ -391,7 +449,32 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
     [data, today],
   );
 
-  const confirmArrival = useCallback((reservationId: string) => {
+  const confirmArrival = useCallback(async (reservationId: string) => {
+    if (!USE_MOCK_API) {
+      const result = await movietelleApi.confirmReservationArrival(
+        reservationId,
+      );
+      dispatch({
+        type: "reservation/update",
+        id: reservationId,
+        patch: {
+          operationalStatus: result.reservation.operationalStatus,
+          lifecycleStatus: result.reservation.lifecycleStatus,
+          arrivalConfirmedAt: result.reservation.arrivalConfirmedAt,
+          checkedInAt: result.reservation.checkedInAt,
+        },
+        activity: activity(
+          "arrival",
+          "Arrival confirmed",
+          "Guest checked in and room access is active.",
+          reservationId,
+        ),
+      });
+      if (result.checkIn) {
+        dispatch({ type: "checkin/add", record: result.checkIn });
+      }
+      return;
+    }
     const confirmedAt = now();
     dispatch({
       type: "reservation/update",
@@ -421,7 +504,29 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: "checkin/add", record });
   }, []);
 
-  const completeCheckout = useCallback((reservationId: string) => {
+  const completeCheckout = useCallback(async (reservationId: string) => {
+    if (!USE_MOCK_API) {
+      const result = await movietelleApi.completeStaffCheckout(reservationId);
+      dispatch({
+        type: "reservation/update",
+        id: reservationId,
+        patch: {
+          operationalStatus: result.reservation.operationalStatus,
+          lifecycleStatus: result.reservation.lifecycleStatus,
+          checkedOutAt: result.reservation.checkedOutAt,
+        },
+        activity: activity(
+          "checkout",
+          "Check-out completed",
+          "Departure confirmed and the room was returned to housekeeping.",
+          reservationId,
+        ),
+      });
+      if (result.checkOut) {
+        dispatch({ type: "checkout/add", record: result.checkOut });
+      }
+      return;
+    }
     const completedAt = now();
     dispatch({
       type: "reservation/update",
