@@ -41,7 +41,10 @@ export async function createRegistrationUploadUrl(input: {
   return getSignedUrl(s3, command, { expiresIn: PRESIGN_SECONDS });
 }
 
-export async function smokeObjectStorage(): Promise<{ key: string; body: string }> {
+export async function smokeObjectStorage(): Promise<{
+  key: string;
+  body: string;
+}> {
   const key = `smoke/${Date.now()}.txt`;
   const body = "movietelle-neon-smoke";
   await s3.send(

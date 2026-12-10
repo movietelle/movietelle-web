@@ -37,9 +37,13 @@ export default function StaffSignUpPage() {
   return (
     <section className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-4 py-12">
       <div className="space-y-2 text-center">
-        <p className="text-[11px] uppercase tracking-wide text-muted">Movietelle staff</p>
+        <p className="text-[11px] uppercase tracking-wide text-muted">
+          Movietelle staff
+        </p>
         <h1 className="text-2xl font-semibold text-ink">Create account</h1>
-        <p className="text-sm text-muted">Register an admin user for this branch.</p>
+        <p className="text-sm text-muted">
+          Register an admin user for this branch.
+        </p>
       </div>
 
       <form onSubmit={onSubmit} className="mt-8 space-y-4">
@@ -81,7 +85,10 @@ export default function StaffSignUpPage() {
 
       <p className="mt-6 text-center text-sm text-muted">
         Already registered?{" "}
-        <Link href="/auth/sign-in" className="font-medium text-ink underline-offset-2 hover:underline">
+        <Link
+          href="/auth/sign-in"
+          className="font-medium text-ink underline-offset-2 hover:underline"
+        >
           Sign in
         </Link>
       </p>

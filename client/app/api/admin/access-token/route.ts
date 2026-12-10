@@ -3,7 +3,10 @@ import { getNeonAuth } from "@/lib/auth/server";
 export async function GET() {
   const auth = getNeonAuth();
   if (!auth) {
-    return Response.json({ error: "Neon Auth is not configured." }, { status: 503 });
+    return Response.json(
+      { error: "Neon Auth is not configured." },
+      { status: 503 },
+    );
   }
 
   const { data: session } = await auth.getSession();

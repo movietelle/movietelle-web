@@ -22,18 +22,18 @@ Browser (Next.js client)
 
 ## Key Directories
 
-| Path | Purpose |
-|------|---------|
-| `client/app/` | App Router pages (Server Components by default) |
-| `client/components/` | Client UI: feature views, `ui/` primitives (no shadcn), layouts, providers |
-| `client/services/` | `contracts.ts`, `mock/`, `http/`, `booking/`, `selectors.ts` |
-| `client/types/domain.ts` | Canonical domain types (`AppData`, reservations, registrations) |
-| `server/src/routes/` | Express routers (guest, snapshot, staff) |
-| `server/src/db/` | Pool, migrations runner, startup `prepare.ts` |
-| `server/migrations/` | SQL schema (`001_*`, `002_*`) |
-| `server/neon.ts` | Neon IaC — deploy only from `server/` |
-| `server/seed/data/` | `app-snapshot.json` baseline for admin snapshot overlay |
-| `tests/acceptance/` | Playwright production acceptance (mock/localStorage) |
+| Path                     | Purpose                                                                    |
+| ------------------------ | -------------------------------------------------------------------------- |
+| `client/app/`            | App Router pages (Server Components by default)                            |
+| `client/components/`     | Client UI: feature views, `ui/` primitives (no shadcn), layouts, providers |
+| `client/services/`       | `contracts.ts`, `mock/`, `http/`, `booking/`, `selectors.ts`               |
+| `client/types/domain.ts` | Canonical domain types (`AppData`, reservations, registrations)            |
+| `server/src/routes/`     | Express routers (guest, snapshot, staff)                                   |
+| `server/src/db/`         | Pool, migrations runner, startup `prepare.ts`                              |
+| `server/migrations/`     | SQL schema (`001_*`, `002_*`)                                              |
+| `server/neon.ts`         | Neon IaC — deploy only from `server/`                                      |
+| `server/seed/data/`      | `app-snapshot.json` baseline for admin snapshot overlay                    |
+| `tests/acceptance/`      | Playwright production acceptance (mock/localStorage)                       |
 
 ## Development Commands
 
@@ -85,19 +85,19 @@ npx playwright test -c playwright.acceptance.config.ts
 
 ## Important Files
 
-| File | Role |
-|------|------|
-| `client/app/layout.tsx` | Root layout → `AppProviders` |
-| `client/services/api.ts` | Mock vs HTTP facade |
-| `client/services/http/movietelle-api.ts` | Express client |
-| `client/components/providers/mock-data-provider.tsx` | App data hub |
-| `client/proxy.ts` | Staff route protection when Neon Auth configured |
-| `server/src/index.ts` | Server entry: env, migrate, listen |
-| `server/src/env.ts` | `parseEnv(neon.ts)` typed credentials |
-| `server/src/middleware/admin-auth.ts` | Optional JWT gate |
-| `package.json` (root) | Workspace scripts |
-| `playwright.acceptance.config.ts` | QA config (port **3100**) |
-| `client/.env.example` / `server/.env.example` | Env templates |
+| File                                                 | Role                                             |
+| ---------------------------------------------------- | ------------------------------------------------ |
+| `client/app/layout.tsx`                              | Root layout → `AppProviders`                     |
+| `client/services/api.ts`                             | Mock vs HTTP facade                              |
+| `client/services/http/movietelle-api.ts`             | Express client                                   |
+| `client/components/providers/mock-data-provider.tsx` | App data hub                                     |
+| `client/proxy.ts`                                    | Staff route protection when Neon Auth configured |
+| `server/src/index.ts`                                | Server entry: env, migrate, listen               |
+| `server/src/env.ts`                                  | `parseEnv(neon.ts)` typed credentials            |
+| `server/src/middleware/admin-auth.ts`                | Optional JWT gate                                |
+| `package.json` (root)                                | Workspace scripts                                |
+| `playwright.acceptance.config.ts`                    | QA config (port **3100**)                        |
+| `client/.env.example` / `server/.env.example`        | Env templates                                    |
 
 ## Runtime / Tooling Preferences
 
@@ -109,12 +109,12 @@ npx playwright test -c playwright.acceptance.config.ts
 
 ## Testing & QA
 
-| Layer | Tool | Notes |
-|-------|------|--------|
-| Acceptance | Playwright `@playwright/test` | `tests/acceptance/*.spec.ts`; **98** tests (desktop 1440×900 + mobile 390×844); **mock/localStorage** — not HTTP/Neon by default |
-| Type safety | `tsc --noEmit` | Both workspaces |
-| Lint | oxlint | Both workspaces |
-| API smoke | Manual / curl | `GET /api/neon/smoke`, guest/staff routes with server running |
+| Layer       | Tool                          | Notes                                                                                                                            |
+| ----------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Acceptance  | Playwright `@playwright/test` | `tests/acceptance/*.spec.ts`; **98** tests (desktop 1440×900 + mobile 390×844); **mock/localStorage** — not HTTP/Neon by default |
+| Type safety | `tsc --noEmit`                | Both workspaces                                                                                                                  |
+| Lint        | oxlint                        | Both workspaces                                                                                                                  |
+| API smoke   | Manual / curl                 | `GET /api/neon/smoke`, guest/staff routes with server running                                                                    |
 
 - **No** Jest/Vitest unit suite. Playwright **`playwright.config.ts`** (chromium/firefox/webkit) is legacy; use **`playwright.acceptance.config.ts`** only.
 - Acceptance assumes **`movietelle:prototype-data:v1`** and does **not** start the API. Extending tests is required for HTTP-mode regression.
@@ -126,6 +126,6 @@ From `server/.env.example` after first boot: check-in lookup **`MTL-48293`** + *
 
 ### Further reading
 
-- `README.md` — onboarding and limitations  
-- `DEVELOPMENT_STATUS.md` — milestones  
-- `DEVELOPMENT_REPORT.md` — handoff and API section R  
+- `README.md` — onboarding and limitations
+- `DEVELOPMENT_STATUS.md` — milestones
+- `DEVELOPMENT_REPORT.md` — handoff and API section R

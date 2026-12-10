@@ -25,7 +25,11 @@ export function StaffAuthActions() {
 
   if (!session?.user) {
     return (
-      <Button size="sm" variant="ghost" onClick={() => router.push("/auth/sign-in")}>
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => router.push("/auth/sign-in")}
+      >
         Sign in
       </Button>
     );

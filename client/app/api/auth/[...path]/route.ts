@@ -1,7 +1,10 @@
 import { getNeonAuth } from "@/lib/auth/server";
 
 function notConfigured() {
-  return Response.json({ error: "Neon Auth is not configured." }, { status: 503 });
+  return Response.json(
+    { error: "Neon Auth is not configured." },
+    { status: 503 },
+  );
 }
 
 const auth = getNeonAuth();

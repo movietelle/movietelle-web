@@ -500,12 +500,12 @@ browser before a source change was made.
 
 ### N.4 Test status classification
 
-| Classification    | Scope                                                                                                                                                                                  |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tested and passed | 74/74 production acceptance tests; 16 routed paths; guest/admin/payment workflows; shared interactions; 4 viewport widths; console monitoring                                          |
-| Tested and failed | 0 in the final run. Historical failures were reproduced, fixed, and converted into passing regression tests                                                                            |
-| Not tested        | Visual screenshot review, Firefox/WebKit execution, real mobile devices, assistive-technology audit, network throttling, multi-user concurrency                                        |
-| Not applicable    | Real payment gateway, smart locks, production email/SMS (still out of scope) |
+| Classification    | Scope                                                                                                                                           |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tested and passed | 74/74 production acceptance tests; 16 routed paths; guest/admin/payment workflows; shared interactions; 4 viewport widths; console monitoring   |
+| Tested and failed | 0 in the final run. Historical failures were reproduced, fixed, and converted into passing regression tests                                     |
+| Not tested        | Visual screenshot review, Firefox/WebKit execution, real mobile devices, assistive-technology audit, network throttling, multi-user concurrency |
+| Not applicable    | Real payment gateway, smart locks, production email/SMS (still out of scope)                                                                    |
 
 ## O. Known limitations and next steps
 
@@ -707,13 +707,13 @@ deployed Functions, AI Gateway model catalog, and Realtime subscribe.
 
 ### R.2 Guest persistence (`cd51090` … `aa95de0`)
 
-| Endpoint | Purpose |
-| -------- | ------- |
-| `GET /api/guest/check-in/:token` | Stay context (+ registration when present) |
-| `POST …/registration` | Upsert registration; reservation `submitted` |
-| `POST /api/guest/bookings/verify` | Reference + email → reservation |
-| `POST …/checkout` | Guest check-out when `checked_in` |
-| `POST …/id-upload` | Presigned PUT to Neon `uploads` bucket |
+| Endpoint                          | Purpose                                      |
+| --------------------------------- | -------------------------------------------- |
+| `GET /api/guest/check-in/:token`  | Stay context (+ registration when present)   |
+| `POST …/registration`             | Upsert registration; reservation `submitted` |
+| `POST /api/guest/bookings/verify` | Reference + email → reservation              |
+| `POST …/checkout`                 | Guest check-out when `checked_in`            |
+| `POST …/id-upload`                | Presigned PUT to Neon `uploads` bucket       |
 
 Postgres tables: `guests`, `properties`, `rooms`, `reservations`, `registrations`
 (JSON payloads + operational columns). Demo seed includes check-in and check-out

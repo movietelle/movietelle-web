@@ -21,7 +21,10 @@ function StaffSignInForm() {
     event.preventDefault();
     setPending(true);
     setError(null);
-    const { error: signInError } = await authClient.signIn.email({ email, password });
+    const { error: signInError } = await authClient.signIn.email({
+      email,
+      password,
+    });
     setPending(false);
     if (signInError) {
       setError(signInError.message ?? "Invalid email or password.");
@@ -65,18 +68,29 @@ export default function StaffSignInPage() {
   return (
     <section className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-4 py-12">
       <div className="space-y-2 text-center">
-        <p className="text-[11px] uppercase tracking-wide text-muted">Movietelle staff</p>
+        <p className="text-[11px] uppercase tracking-wide text-muted">
+          Movietelle staff
+        </p>
         <h1 className="text-2xl font-semibold text-ink">Sign in</h1>
-        <p className="text-sm text-muted">Use your Neon Auth account to open the admin workspace.</p>
+        <p className="text-sm text-muted">
+          Use your Neon Auth account to open the admin workspace.
+        </p>
       </div>
 
-      <Suspense fallback={<p className="mt-8 text-center text-sm text-muted">Loading…</p>}>
+      <Suspense
+        fallback={
+          <p className="mt-8 text-center text-sm text-muted">Loading…</p>
+        }
+      >
         <StaffSignInForm />
       </Suspense>
 
       <p className="mt-6 text-center text-sm text-muted">
         No account yet?{" "}
-        <Link href="/auth/sign-up" className="font-medium text-ink underline-offset-2 hover:underline">
+        <Link
+          href="/auth/sign-up"
+          className="font-medium text-ink underline-offset-2 hover:underline"
+        >
           Create one
         </Link>
       </p>

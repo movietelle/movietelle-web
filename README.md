@@ -9,9 +9,9 @@ mock provider for demos and offline work.
 
 ## Workspaces
 
-| Workspace                        | Description                             |
-| -------------------------------- | --------------------------------------- |
-| [`@movietelle/client`](./client) | Next.js App Router frontend              |
+| Workspace                        | Description                                |
+| -------------------------------- | ------------------------------------------ |
+| [`@movietelle/client`](./client) | Next.js App Router frontend                |
 | [`@movietelle/server`](./server) | Express API, Postgres migrations, Neon IaC |
 
 ## Getting started

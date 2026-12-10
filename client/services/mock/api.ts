@@ -3,11 +3,7 @@ import type {
   CheckInContext,
   MovietelleApi,
 } from "@/services/contracts";
-import type {
-  CheckOutRecord,
-  Registration,
-  Reservation,
-} from "@/types/domain";
+import type { CheckOutRecord, Registration, Reservation } from "@/types/domain";
 import { createSeedData } from "./seed";
 import { getMockApiData } from "./runtime-state";
 

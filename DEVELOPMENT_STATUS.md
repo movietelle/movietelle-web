@@ -318,7 +318,7 @@ and JWT-gated snapshot when `ADMIN_AUTH_REQUIRED=true`.
    availability, holds, simulated checkout, confirmation, admin integration,
    settings, tests, and documentation (committed as atomic milestones).
 10. `feat(server)` through `chore(client)` — Neon-backed Express API, guest and
-   staff HTTP slice, Neon Auth (`42c0114`…`30f7916`; see milestone 9).
+    staff HTTP slice, Neon Auth (`42c0114`…`30f7916`; see milestone 9).
 
 ## Preserved business rules
 
@@ -335,16 +335,16 @@ and JWT-gated snapshot when `ADMIN_AUTH_REQUIRED=true`.
 
 ## Verification log
 
-| Check                                                    | Result                                             |
-| -------------------------------------------------------- | -------------------------------------------------- |
-| `npx playwright test -c playwright.acceptance.config.ts` | pass — 98 tests (49 desktop + 49 mobile), 0 failed |
-| `npm run typecheck --workspace=@movietelle/client`       | pass — strict TypeScript                           |
-| `npm run lint`                                           | pass — client and server                           |
-| `npm run build --workspace=@movietelle/client`           | pass — 28 routes (incl. auth API)                  |
-| `npm run build --workspace=@movietelle/server`           | pass — TypeScript compile                          |
-| `npm run format:check`                                   | limited — 2 ignored/generated files fail           |
-| Production HTTP smoke check                              | pass — all sampled routes HTTP 200                 |
-| `GET /api/neon/smoke` (deployed branch)                  | pass — postgres, auth, storage, functions, AI catalog, realtime |
+| Check                                                    | Result                                                                 |
+| -------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `npx playwright test -c playwright.acceptance.config.ts` | pass — 98 tests (49 desktop + 49 mobile), 0 failed                     |
+| `npm run typecheck --workspace=@movietelle/client`       | pass — strict TypeScript                                               |
+| `npm run lint`                                           | pass — client and server                                               |
+| `npm run build --workspace=@movietelle/client`           | pass — 28 routes (incl. auth API)                                      |
+| `npm run build --workspace=@movietelle/server`           | pass — TypeScript compile                                              |
+| `npm run format:check`                                   | limited — 2 ignored/generated files fail                               |
+| Production HTTP smoke check                              | pass — all sampled routes HTTP 200                                     |
+| `GET /api/neon/smoke` (deployed branch)                  | pass — postgres, auth, storage, functions, AI catalog, realtime        |
 | Guest/staff API (HTTP mode, manual/curl)                 | pass — check-in, registration, verify, checkout, snapshot, staff queue |
 
 Browser automation was available for frontend milestones; milestone 9 adds API
