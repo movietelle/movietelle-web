@@ -6,14 +6,14 @@ Movietelle uses **Neon Auth** on the Next.js app for staff sign-in and **Bearer 
 
 Enable these together for a protected staff deployment:
 
-| Variable | Workspace | Purpose |
-| -------- | --------- | ------- |
-| `NEON_AUTH_BASE_URL` | client + server (from `neon deploy`) | Auth service URL for cookies and JWT `iss`/`aud` |
-| `NEON_AUTH_COOKIE_SECRET` | client | 32+ character secret for session cookies (`openssl rand -base64 32`) |
-| `NEXT_PUBLIC_NEON_AUTH_ENABLED` | client | `true` — staff middleware, sign-in UI, access-token route |
-| `NEON_AUTH_JWKS_URL` | server (from `neon deploy`) | JWKS endpoint for API token verification |
-| `ADMIN_AUTH_REQUIRED` | server | `true` — gate `/api/snapshot`, `/api/staff/*`, `/api/admin/*` |
-| `CORS_ORIGIN` | server | Deployed Next.js origin (scheme + host, no trailing slash) |
+| Variable                        | Workspace                            | Purpose                                                              |
+| ------------------------------- | ------------------------------------ | -------------------------------------------------------------------- |
+| `NEON_AUTH_BASE_URL`            | client + server (from `neon deploy`) | Auth service URL for cookies and JWT `iss`/`aud`                     |
+| `NEON_AUTH_COOKIE_SECRET`       | client                               | 32+ character secret for session cookies (`openssl rand -base64 32`) |
+| `NEXT_PUBLIC_NEON_AUTH_ENABLED` | client                               | `true` — staff middleware, sign-in UI, access-token route            |
+| `NEON_AUTH_JWKS_URL`            | server (from `neon deploy`)          | JWKS endpoint for API token verification                             |
+| `ADMIN_AUTH_REQUIRED`           | server                               | `true` — gate `/api/snapshot`, `/api/staff/*`, `/api/admin/*`        |
+| `CORS_ORIGIN`                   | server                               | Deployed Next.js origin (scheme + host, no trailing slash)           |
 
 Templates: `client/.env.example`, `server/.env.example`.
 

@@ -49,6 +49,12 @@ server when admin snapshot and staff routes must reject unauthenticated API
 calls. For production domains, SMTP, and env defaults, see
 [`docs/PRODUCTION_AUTH.md`](./docs/PRODUCTION_AUTH.md).
 
+With HTTP mode, staff desks can subscribe to live reservation queue changes via
+Neon Realtime: set `NEXT_PUBLIC_NEON_REALTIME_URL` in `client/.env.local` to the
+same WebSocket URL as `NEON_REALTIME_URL` on the API (from `neon deploy`). The
+client calls `POST /api/admin/realtime/admin-queues/seal` with the staff JWT and
+refreshes `GET /api/snapshot` when the sealed query changes.
+
 ## Root scripts
 
 - `npm run dev` — run both workspaces in development mode

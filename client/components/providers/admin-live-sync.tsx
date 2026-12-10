@@ -1,0 +1,133 @@
+"use client";
+
+import {
+  createRealtimeClient,
+  type LiveQuerySnapshot,
+  type MaterializedLiveQuerySubscription,
+  type SealedLiveQuery,
+} from "@neon/realtime/client";
+import { useEffect, useRef } from "react";
+import { useMockData } from "@/components/providers/mock-data-provider";
+import { usePropertyFilter } from "@/components/providers/property-provider";
+import {
+  httpSealAdminQueuesLiveQuery,
+  type AdminQueueLiveRow,
+} from "@/services/http/admin-realtime-api";
+
+const USE_MOCK_API = process.env.NEXT_PUBLIC_API_URL === "mock";
+const REALTIME_URL = process.env.NEXT_PUBLIC_NEON_REALTIME_URL?.trim();
+
+let sharedClient: ReturnType<typeof createRealtimeClient> | null = null;
+
+function getRealtimeClient() {
+  if (!REALTIME_URL) {
+    return null;
+  }
+  if (!sharedClient) {
+    sharedClient = createRealtimeClient({ url: REALTIME_URL });
+  }
+  return sharedClient;
+}
+
+const REFRESH_DEBOUNCE_MS = 400;
+
+export function AdminLiveSync() {
+  const { refreshSnapshotFromApi } = useMockData();
+  const { selectedPropertyId } = usePropertyFilter();
+  const refreshRef = useRef(refreshSnapshotFromApi);
+
+  useEffect(() => {
+    refreshRef.current = refreshSnapshotFromApi;
+  }, [refreshSnapshotFromApi]);
+
+  useEffect(() => {
+    if (USE_MOCK_API || !REALTIME_URL) {
+      return;
+    }
+
+    const client = getRealtimeClient();
+    if (!client) {
+      return;
+    }
+
+    let cancelled = false;
+    let debounceTimer: number | null = null;
+    let subscription: MaterializedLiveQuerySubscription<AdminQueueLiveRow> | null =
+      null;
+    let stopListener: (() => void) | null = null;
+    let renewing = false;
+    let sawBaseline = false;
+
+    const scheduleRefresh = () => {
+      if (debounceTimer) {
+        window.clearTimeout(debounceTimer);
+      }
+      debounceTimer = window.setTimeout(() => {
+        void refreshRef.current();
+      }, REFRESH_DEBOUNCE_MS);
+    };
+
+    const sealForProperty = () =>
+      httpSealAdminQueuesLiveQuery(selectedPropertyId);
+
+    const attachListener = (
+      sub: MaterializedLiveQuerySubscription<AdminQueueLiveRow>,
+    ) => {
+      stopListener?.();
+      stopListener = sub.onChange(
+        (snapshot: LiveQuerySnapshot<AdminQueueLiveRow>) => {
+          if (snapshot.status === "stale" && !renewing && !cancelled) {
+            renewing = true;
+            void (async () => {
+              try {
+                const replacement = await sealForProperty();
+                if (!cancelled && subscription) {
+                  await subscription.renew(replacement);
+                }
+              } catch {
+                // Snapshot polling still works via manual desk actions; reconnect on next mount.
+              } finally {
+                renewing = false;
+              }
+            })();
+            return;
+          }
+          if (snapshot.status === "live" && snapshot.data) {
+            if (!sawBaseline) {
+              sawBaseline = true;
+              return;
+            }
+            scheduleRefresh();
+          }
+        },
+      );
+    };
+
+    const start = async () => {
+      try {
+        const sealed: SealedLiveQuery<AdminQueueLiveRow> =
+          await sealForProperty();
+        if (cancelled) {
+          return;
+        }
+        subscription = client.subscribe(sealed);
+        attachListener(subscription);
+      } catch {
+        // Realtime is optional; desk data stays correct after explicit actions.
+      }
+    };
+
+    void start();
+
+    return () => {
+      cancelled = true;
+      if (debounceTimer) {
+        window.clearTimeout(debounceTimer);
+      }
+      stopListener?.();
+      subscription?.unsubscribe();
+    };
+  }, [selectedPropertyId]);
+
+  return null;
+}

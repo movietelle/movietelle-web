@@ -12,11 +12,6 @@ function required(name: string): string {
   return value;
 }
 
-function databaseNameFromUrl(databaseUrl: string): string {
-  const pathname = new URL(databaseUrl).pathname.replace(/^\//, "");
-  return pathname || "neondb";
-}
-
 export function helloFunctionUrl(): string {
   const branchId = env.branch?.id ?? required("NEON_BRANCH_ID");
   const suffix = required("NEON_FUNCTION_HOST_SUFFIX");
@@ -75,16 +70,17 @@ export async function listAiGatewayModels(): Promise<{
 }
 
 export async function smokeRealtime(): Promise<{ rows: number }> {
-  const { createRealtime, rawSql } = await import("@neon/realtime/server");
-  const secret = env.realtime.secret;
-  const db = databaseNameFromUrl(env.postgres.databaseUrl);
-  const url = env.realtime.url;
-  const rt = createRealtime({ secret, db, url });
+  const { rawSql } = await import("@neon/realtime/server");
+  const { getRealtimeServer } = await import("./realtime/get-realtime.js");
+  const rt = getRealtimeServer();
   const subscription = await rt.subscribe(
     rawSql<{ value: number }>("SELECT 1 AS value", []),
   );
   try {
-    await subscription.awaitRows((rows) => rows.length >= 1, 15_000);
+    await subscription.awaitRows(
+      (rows: readonly { value: number }[]) => rows.length >= 1,
+      15_000,
+    );
     const snapshot = subscription.getSnapshot();
     const rows = snapshot.data?.length ?? 0;
     return { rows };

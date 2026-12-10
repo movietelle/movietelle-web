@@ -111,6 +111,7 @@ interface MockDataContextValue {
     outcome: SimulatedPaymentOutcome,
   ) => Promise<ProcessPaymentResult>;
   releaseBookingHold: (holdId: string) => void;
+  refreshSnapshotFromApi: () => Promise<void>;
 }
 
 const MockDataContext = createContext<MockDataContextValue | null>(null);
@@ -211,6 +212,14 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
   const [data, dispatch] = useReducer(applyAction, undefined, createSeedData);
   const [ready, setReady] = useState(false);
   const today = useToday();
+
+  const refreshSnapshotFromApi = useCallback(async () => {
+    if (USE_MOCK_API) {
+      return;
+    }
+    const snapshot = await movietelleApi.getSnapshot();
+    dispatch({ type: "hydrate", data: normalizeStoredData(snapshot) });
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -1087,10 +1096,12 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
       beginBookingCheckout,
       processBookingPayment,
       releaseBookingHold,
+      refreshSnapshotFromApi,
     }),
     [
       data,
       ready,
+      refreshSnapshotFromApi,
       submitGuestRegistration,
       submitGuestCheckout,
       markUnderReview,

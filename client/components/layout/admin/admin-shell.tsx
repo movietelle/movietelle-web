@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AdminLiveSync } from "@/components/providers/admin-live-sync";
 import { AdminHeader } from "./admin-header";
 import { AdminSidebar } from "./admin-sidebar";
 import { MobileNavigation } from "./mobile-navigation";
@@ -10,6 +11,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen">
+      <AdminLiveSync />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[60] focus:rounded-control focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:shadow-raised"

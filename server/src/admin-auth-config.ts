@@ -16,7 +16,8 @@ export function validateDeploymentAuth(): void {
   const isProduction = process.env.NODE_ENV === "production";
   const required = isAdminAuthRequired();
   const allowOpenAdmin =
-    process.env.ALLOW_UNAUTHENTICATED_ADMIN_API?.trim().toLowerCase() === "true";
+    process.env.ALLOW_UNAUTHENTICATED_ADMIN_API?.trim().toLowerCase() ===
+    "true";
 
   if (isProduction && !required && !allowOpenAdmin) {
     console.error(

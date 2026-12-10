@@ -247,8 +247,7 @@ export const mockApi: MovietelleApi = {
     }
     return {
       downloadUrl: `mock://id-document/${encodeURIComponent(documentKey)}`,
-      documentName:
-        registration.identification.documentName || "guest-id",
+      documentName: registration.identification.documentName || "guest-id",
     };
   },
 

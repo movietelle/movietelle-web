@@ -28,13 +28,13 @@ export function registrationDocumentKey(
 
 export function isRegistrationDocumentKey(key: string): boolean {
   return (
-    key.startsWith("registrations/") &&
-    !key.includes("..") &&
-    key.length <= 512
+    key.startsWith("registrations/") && !key.includes("..") && key.length <= 512
   );
 }
 
-export async function createRegistrationDownloadUrl(key: string): Promise<string> {
+export async function createRegistrationDownloadUrl(
+  key: string,
+): Promise<string> {
   if (!isRegistrationDocumentKey(key)) {
     throw new Error("Invalid registration document key.");
   }
