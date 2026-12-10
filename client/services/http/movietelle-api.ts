@@ -150,6 +150,24 @@ export const httpMovietelleApi: MovietelleApi = {
     return postStaffReservationAction(reservationId, "checkout");
   },
 
+  async getStaffIdDocumentDownload(reservationId) {
+    const response = await adminApiFetch(
+      `${API_BASE}/api/staff/reservations/${encodeURIComponent(reservationId)}/id-document`,
+    );
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as {
+        error?: { message?: string };
+      } | null;
+      throw new Error(
+        body?.error?.message ?? "Unable to open this ID document.",
+      );
+    }
+    return (await response.json()) as {
+      downloadUrl: string;
+      documentName: string;
+    };
+  },
+
   async getSnapshot() {
     const response = await adminApiFetch(`${API_BASE}/api/snapshot`);
     if (!response.ok) {

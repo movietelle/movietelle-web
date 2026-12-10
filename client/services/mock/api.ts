@@ -233,6 +233,25 @@ export const mockApi: MovietelleApi = {
     };
   },
 
+  async getStaffIdDocumentDownload(reservationId) {
+    await delay(SIMULATED_LATENCY_MS);
+    const snapshot = getMockApiData() ?? createSeedData();
+    const registration = snapshot.registrations.find(
+      (item) => item.reservationId === reservationId,
+    );
+    const documentKey = registration?.identification.documentKey;
+    if (typeof documentKey !== "string" || !documentKey) {
+      throw new Error(
+        "No uploaded ID file is stored in prototype mode. Connect the API to download objects from Neon storage.",
+      );
+    }
+    return {
+      downloadUrl: `mock://id-document/${encodeURIComponent(documentKey)}`,
+      documentName:
+        registration.identification.documentName || "guest-id",
+    };
+  },
+
   async getSnapshot() {
     await delay(SIMULATED_LATENCY_MS);
     return getMockApiData() ?? createSeedData();

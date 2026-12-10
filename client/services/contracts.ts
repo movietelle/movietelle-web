@@ -55,6 +55,10 @@ export interface MovietelleApi {
   completeStaffCheckout(
     reservationId: string,
   ): Promise<StaffReservationActionResult>;
+  getStaffIdDocumentDownload(reservationId: string): Promise<{
+    downloadUrl: string;
+    documentName: string;
+  }>;
   getSnapshot(): Promise<AppData>;
 }
 

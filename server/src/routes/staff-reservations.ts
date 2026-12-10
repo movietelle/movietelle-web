@@ -7,6 +7,7 @@ import {
   loadStaffReservation,
   type StaffReservationRow,
 } from "../staff/reservation-query.js";
+import { createRegistrationDownloadUrl } from "../storage.js";
 import { isReservationExpired } from "./booking-errors.js";
 
 export const staffReservationsRouter = Router();
@@ -15,6 +16,19 @@ staffReservationsRouter.use(requireAdminAuth);
 
 function staffError(message: string) {
   return { error: { message } };
+}
+
+function identificationPayload(
+  row: StaffReservationRow,
+): Record<string, unknown> | null {
+  const payload = row.registration_payload;
+  if (!payload || typeof payload !== "object") {
+    return null;
+  }
+  const identification = payload.identification;
+  return identification && typeof identification === "object"
+    ? (identification as Record<string, unknown>)
+    : null;
 }
 
 function registrationStatus(row: StaffReservationRow): string {
@@ -277,6 +291,40 @@ staffReservationsRouter.post(
       return res
         .status(500)
         .json(staffError("Unable to complete check-out right now."));
+    }
+  }),
+);
+
+staffReservationsRouter.get(
+  "/reservations/:id/id-document",
+  asyncRoute(async (req, res) => {
+    const reservationId = String(req.params.id ?? "");
+    try {
+      const row = await loadStaffReservation(reservationId);
+      if (!row?.registration_payload) {
+        return res
+          .status(404)
+          .json(staffError("Registration not found for this reservation."));
+      }
+      const identification = identificationPayload(row);
+      const documentKey = identification?.documentKey;
+      if (typeof documentKey !== "string" || !documentKey) {
+        return res
+          .status(404)
+          .json(staffError("No uploaded ID document for this registration."));
+      }
+      const documentName =
+        typeof identification?.documentName === "string" &&
+        identification.documentName.length > 0
+          ? identification.documentName
+          : "guest-id";
+      const downloadUrl = await createRegistrationDownloadUrl(documentKey);
+      return res.json({ downloadUrl, documentName });
+    } catch (error) {
+      console.error("staff id-document download failed", error);
+      return res
+        .status(500)
+        .json(staffError("Unable to prepare ID document download."));
     }
   }),
 );

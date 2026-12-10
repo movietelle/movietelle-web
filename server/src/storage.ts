@@ -26,6 +26,25 @@ export function registrationDocumentKey(
   return `registrations/${token}/${randomUUID()}-${safeName}`;
 }
 
+export function isRegistrationDocumentKey(key: string): boolean {
+  return (
+    key.startsWith("registrations/") &&
+    !key.includes("..") &&
+    key.length <= 512
+  );
+}
+
+export async function createRegistrationDownloadUrl(key: string): Promise<string> {
+  if (!isRegistrationDocumentKey(key)) {
+    throw new Error("Invalid registration document key.");
+  }
+  const command = new GetObjectCommand({
+    Bucket: BUCKET,
+    Key: key,
+  });
+  return getSignedUrl(s3, command, { expiresIn: PRESIGN_SECONDS });
+}
+
 export async function createRegistrationUploadUrl(input: {
   key: string;
   contentType: string;

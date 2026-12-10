@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   CalendarDays,
@@ -28,6 +29,7 @@ import {
   registrationProgress,
   stayNights,
 } from "@/services/selectors";
+import { movietelleApi } from "@/services/api";
 
 function DetailRow({
   icon,
@@ -66,6 +68,7 @@ export function ReservationDetailDrawer({
   } = useMockData();
   const { toast } = useToast();
   const today = useToday();
+  const [openingId, setOpeningId] = useState(false);
 
   if (!reservationId) {
     return null;
@@ -125,6 +128,35 @@ export function ReservationDetailDrawer({
   const openReservation = () => {
     onClose();
     router.push(`/reservations?reservation=${reservation.id}`);
+  };
+
+  const hasUploadedId = Boolean(
+    registration?.identification.documentKey ||
+      registration?.identification.documentName,
+  );
+
+  const openIdDocument = async () => {
+    if (!hasUploadedId || openingId) {
+      return;
+    }
+    setOpeningId(true);
+    try {
+      const { downloadUrl, documentName } =
+        await movietelleApi.getStaffIdDocumentDownload(reservation.id);
+      window.open(downloadUrl, "_blank", "noopener,noreferrer");
+      toast.success("ID document opened", {
+        description: documentName,
+      });
+    } catch (error) {
+      toast.error("Unable to open ID document", {
+        description:
+          error instanceof Error
+            ? error.message
+            : "Try again or contact support.",
+      });
+    } finally {
+      setOpeningId(false);
+    }
   };
 
   return (
@@ -327,6 +359,18 @@ export function ReservationDetailDrawer({
               : "Not submitted"}
           </span>
         </div>
+        {hasUploadedId ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="mt-2 w-full"
+            disabled={openingId}
+            onClick={() => void openIdDocument()}
+          >
+            {openingId ? "Preparing download…" : "View uploaded ID"}
+          </Button>
+        ) : null}
         {registration?.reviewNote ? (
           <p className="mt-2 text-xs leading-5 text-warning">
             Review note: {registration.reviewNote}
