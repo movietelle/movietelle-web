@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { createRemoteJWKSet, jwtVerify } from "jose";
+import { isAdminAuthRequired } from "../admin-auth-config.js";
 import { env } from "../env.js";
 
 let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
@@ -16,7 +17,7 @@ export async function requireAdminAuth(
   res: Response,
   next: NextFunction,
 ): Promise<void> {
-  if (process.env.ADMIN_AUTH_REQUIRED !== "true") {
+  if (!isAdminAuthRequired()) {
     next();
     return;
   }

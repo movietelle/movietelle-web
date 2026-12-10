@@ -46,7 +46,8 @@ Optional staff sign-in uses Neon Auth on the Next.js app. Copy
 `NEON_AUTH_COOKIE_SECRET` (32+ characters), and set
 `NEXT_PUBLIC_NEON_AUTH_ENABLED=true`. Turn on `ADMIN_AUTH_REQUIRED=true` on the
 server when admin snapshot and staff routes must reject unauthenticated API
-calls.
+calls. For production domains, SMTP, and env defaults, see
+[`docs/PRODUCTION_AUTH.md`](./docs/PRODUCTION_AUTH.md).
 
 ## Root scripts
 
@@ -219,10 +220,10 @@ consistent 4px spacing rhythm.
 - Public booking checkout, payments, and most admin CRUD still run through the
   mock reducer and `localStorage`; only the guest/staff slices listed above hit
   Postgres when HTTP mode is enabled.
-- Staff sign-in and API JWT enforcement are optional (`NEXT_PUBLIC_NEON_AUTH_ENABLED`,
-  `ADMIN_AUTH_REQUIRED`); guest routes stay public.
-- ID documents upload to Neon object storage in HTTP mode; staff document review
-  download URLs are not implemented yet.
+- Staff sign-in and API JWT enforcement are optional in local development
+  (`NEXT_PUBLIC_NEON_AUTH_ENABLED`, `ADMIN_AUTH_REQUIRED`); production API
+  hosts require admin JWTs unless `ALLOW_UNAUTHENTICATED_ADMIN_API=true`.
+  Guest routes stay public.
 - No real payment processing, smart locks, or email/SMS delivery.
 - Property photos are styled placeholders until real imagery is approved.
 
