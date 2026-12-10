@@ -584,3 +584,47 @@ export async function processPublicBookingPayment(
     hold: convertedHold,
   };
 }
+
+export async function getPublicBookingConfirmation(token: string) {
+  const trimmed = token.trim();
+  if (!trimmed) {
+    return { ok: false as const, message: "Invalid confirmation link." };
+  }
+  const data = await buildAppSnapshot();
+  const reservations = asArray<JsonRecord>(data.reservations);
+  const reservation = reservations.find(
+    (item) => String(item.confirmationToken ?? "") === trimmed,
+  );
+  if (!reservation) {
+    return { ok: false as const, message: "Confirmation not found." };
+  }
+  const guest = asArray<JsonRecord>(data.guests).find(
+    (item) => item.id === reservation.guestId,
+  );
+  const property = asArray<JsonRecord>(data.properties).find(
+    (item) => item.id === reservation.propertyId,
+  );
+  const room = asArray<JsonRecord>(data.rooms).find(
+    (item) => item.id === reservation.roomId,
+  );
+  const payment = asArray<JsonRecord>(data.payments).find(
+    (item) => item.reservationId === reservation.id,
+  );
+  if (!guest || !property || !room) {
+    return {
+      ok: false as const,
+      message: "Confirmation details are incomplete.",
+    };
+  }
+  return {
+    ok: true as const,
+    reservation,
+    guest,
+    property,
+    room,
+    payment: payment ?? null,
+    cancellationPolicy: String(
+      asRecord(data.settings).cancellationPolicy ?? "",
+    ),
+  };
+}

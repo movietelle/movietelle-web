@@ -223,9 +223,10 @@ consistent 4px spacing rhythm.
 
 ## Current limitations
 
-- Public booking checkout, payments, and most admin CRUD still run through the
-  mock reducer and `localStorage`; only the guest/staff slices listed above hit
-  Postgres when HTTP mode is enabled.
+- In HTTP mode, public booking checkout and most admin writes persist through
+  the Express API; the in-browser reducer is a cache hydrated from
+  `GET /api/snapshot` (staff JWT when auth is required). Mock-only mode still
+  uses `localStorage`.
 - Staff sign-in and API JWT enforcement are optional in local development
   (`NEXT_PUBLIC_NEON_AUTH_ENABLED`, `ADMIN_AUTH_REQUIRED`); production API
   hosts require admin JWTs unless `ALLOW_UNAUTHENTICATED_ADMIN_API=true`.

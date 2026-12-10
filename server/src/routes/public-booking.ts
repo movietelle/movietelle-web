@@ -2,6 +2,7 @@ import { Router } from "express";
 import { asyncRoute } from "../async-route.js";
 import {
   beginPublicBooking,
+  getPublicBookingConfirmation,
   processPublicBookingPayment,
   releasePublicHold,
 } from "../booking/checkout-service.js";
@@ -12,6 +13,32 @@ export const publicBookingRouter = Router();
 function badRequest(message: string) {
   return { error: { message } };
 }
+
+publicBookingRouter.get(
+  "/booking/confirmation/:token",
+  asyncRoute(async (req, res) => {
+    const token = String(req.params.token ?? "");
+    try {
+      const result = await getPublicBookingConfirmation(token);
+      if (!result.ok) {
+        return res.status(404).json(badRequest(result.message));
+      }
+      return res.json({
+        reservation: result.reservation,
+        guest: result.guest,
+        property: result.property,
+        room: result.room,
+        payment: result.payment,
+        cancellationPolicy: result.cancellationPolicy,
+      });
+    } catch (error) {
+      console.error("confirmation lookup failed", error);
+      return res
+        .status(500)
+        .json(badRequest("Unable to load confirmation right now."));
+    }
+  }),
+);
 
 publicBookingRouter.post(
   "/booking/begin",

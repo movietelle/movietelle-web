@@ -269,7 +269,7 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!ready) {
+    if (!ready || !USE_MOCK_API) {
       return;
     }
     try {

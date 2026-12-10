@@ -1,6 +1,6 @@
 # Development status
 
-Last updated: 9 December 2026 — Express API on Neon and guest/staff HTTP slice
+Last updated: 10 December 2026 — public booking + admin writes on Neon
 
 ## Current state
 
@@ -24,11 +24,22 @@ Delivered in milestone 9:
   Bearer JWTs on admin API calls, optional `ADMIN_AUTH_REQUIRED` on the server.
 - `client/.env.example` tracked for auth/API setup docs.
 
-Still mock-only or local-only:
+Delivered in milestone 10 (commits `3b0de74`…`9e91b0e` on branch; includes step 1
+public booking persistence):
 
-- Public booking checkout and payment simulation.
-- Most admin CRUD (properties, rooms, payments, tasks, settings edits).
-- Staff download of uploaded ID documents; realtime product subscriptions.
+- Public booking: `POST /api/public/booking/begin`, payment on
+  `/api/public/booking/attempts/:id/payment`, hold release, and
+  `GET /api/public/booking/confirmation/:token`; client `MockDataProvider` calls
+  `httpBeginBooking` / `httpProcessBookingPayment` when not in mock mode.
+- Admin writes: `PUT /api/admin/*` for guests, properties, rooms, reservations,
+  payments, tasks, and settings (Bearer when `ADMIN_AUTH_REQUIRED`).
+- Staff ID document presigned download; production admin JWT defaults;
+  Neon Realtime admin queue sync on staff desks.
+
+Still mock-only or partial:
+
+- Playwright acceptance (98 tests) still seeds mock/localStorage, not HTTP.
+- Formal assistive-technology audit; bulk ops and API-backed list pagination.
 
 Verification (milestone 9):
 

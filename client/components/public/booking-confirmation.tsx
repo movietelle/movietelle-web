@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -30,58 +31,146 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { formatCurrency, humanize } from "@/lib/format";
+import { httpGetPublicBookingConfirmation } from "@/services/http/public-booking-api";
+import type {
+  Guest,
+  Payment,
+  Property,
+  Reservation,
+  Room,
+} from "@/types/domain";
+
+const USE_MOCK_API = process.env.NEXT_PUBLIC_API_URL === "mock";
+
+type ConfirmationDetails = {
+  reservation: Reservation;
+  guest: Guest;
+  property: Property;
+  room: Room;
+  payment?: Payment;
+  cancellationPolicy?: string;
+};
+
+function ConfirmationLoading() {
+  return (
+    <PublicContainer width="compact" className="space-y-4 py-12">
+      <Skeleton className="h-32 w-full" />
+      <Skeleton className="h-64 w-full" />
+    </PublicContainer>
+  );
+}
+
+function ConfirmationNotFound() {
+  return (
+    <PublicContainer width="narrow" className="py-16">
+      <Card>
+        <EmptyState
+          icon={<CircleAlert className="size-4" aria-hidden />}
+          title="Confirmation not found"
+          description="This confirmation link may be incorrect, or the booking may not have completed. If you were charged, contact the property with your reference."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link
+                href="/check-in"
+                className={buttonStyles({ variant: "primary", size: "sm" })}
+              >
+                Find my booking
+              </Link>
+              <Link href="/search" className={buttonStyles({ size: "sm" })}>
+                Start a new booking
+              </Link>
+            </div>
+          }
+        />
+      </Card>
+    </PublicContainer>
+  );
+}
+
+function HttpBookingConfirmation({ token }: { token: string }) {
+  const [details, setDetails] = useState<
+    ConfirmationDetails | null | undefined
+  >(undefined);
+
+  useEffect(() => {
+    let cancelled = false;
+    void httpGetPublicBookingConfirmation(token).then((result) => {
+      if (cancelled) {
+        return;
+      }
+      if (result.ok) {
+        setDetails({
+          reservation: result.reservation,
+          guest: result.guest,
+          property: result.property,
+          room: result.room,
+          payment: result.payment,
+          cancellationPolicy: result.cancellationPolicy,
+        });
+      } else {
+        setDetails(null);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  if (details === undefined) {
+    return <ConfirmationLoading />;
+  }
+  if (!details) {
+    return <ConfirmationNotFound />;
+  }
+  return <ConfirmationContent details={details} />;
+}
 
 export function BookingConfirmation({ token }: { token: string }) {
   const { data, ready } = useMockData();
-
   if (!ready) {
-    return (
-      <PublicContainer width="compact" className="space-y-4 py-12">
-        <Skeleton className="h-32 w-full" />
-        <Skeleton className="h-64 w-full" />
-      </PublicContainer>
-    );
+    return <ConfirmationLoading />;
   }
 
-  const reservation = data.reservations.find(
+  const localReservation = data.reservations.find(
     (item) => item.confirmationToken === token,
   );
-
-  if (!reservation) {
+  if (localReservation) {
+    const guest = data.guests.find(
+      (item) => item.id === localReservation.guestId,
+    );
+    const property = data.properties.find(
+      (item) => item.id === localReservation.propertyId,
+    );
+    const room = data.rooms.find((item) => item.id === localReservation.roomId);
+    if (!guest || !property || !room) {
+      return <ConfirmationNotFound />;
+    }
+    const payment = data.payments.find(
+      (item) => item.reservationId === localReservation.id,
+    );
     return (
-      <PublicContainer width="narrow" className="py-16">
-        <Card>
-          <EmptyState
-            icon={<CircleAlert className="size-4" aria-hidden />}
-            title="Confirmation not found"
-            description="This confirmation link may be incorrect, or the booking may not have completed. If you were charged, contact the property with your reference."
-            action={
-              <div className="flex flex-wrap justify-center gap-2">
-                <Link
-                  href="/check-in"
-                  className={buttonStyles({ variant: "primary", size: "sm" })}
-                >
-                  Find my booking
-                </Link>
-                <Link href="/search" className={buttonStyles({ size: "sm" })}>
-                  Start a new booking
-                </Link>
-              </div>
-            }
-          />
-        </Card>
-      </PublicContainer>
+      <ConfirmationContent
+        details={{
+          reservation: localReservation,
+          guest,
+          property,
+          room,
+          payment,
+        }}
+      />
     );
   }
 
-  const guest = data.guests.find((item) => item.id === reservation.guestId);
-  const property = data.properties.find(
-    (item) => item.id === reservation.propertyId,
-  );
-  const room = data.rooms.find((item) => item.id === reservation.roomId);
-  const payment = data.payments.find(
-    (item) => item.reservationId === reservation.id,
-  );
+  if (USE_MOCK_API) {
+    return <ConfirmationNotFound />;
+  }
+  return <HttpBookingConfirmation token={token} />;
+}
+
+function ConfirmationContent({ details }: { details: ConfirmationDetails }) {
+  const { data } = useMockData();
+  const { reservation, guest, property, room, payment, cancellationPolicy } =
+    details;
   const pricing = reservation.pricingSnapshot;
   const nights = pricing?.nights ?? 0;
 
@@ -299,7 +388,7 @@ export function BookingConfirmation({ token }: { token: string }) {
                   className="mt-1 size-3.5 shrink-0 text-primary"
                   aria-hidden
                 />
-                {data.settings.cancellationPolicy}
+                {cancellationPolicy ?? data.settings.cancellationPolicy}
               </p>
             </CardBody>
           </Card>

@@ -1,8 +1,12 @@
 import type {
   BookingAttempt,
   BookingHold,
+  Guest,
+  Payment,
   PaymentTransaction,
+  Property,
   Reservation,
+  Room,
 } from "@/types/domain";
 import type { SimulatedPaymentOutcome } from "@/services/booking/payment";
 import type {
@@ -13,6 +17,39 @@ import type {
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ??
   "http://localhost:3001";
+
+export async function httpGetPublicBookingConfirmation(token: string) {
+  const response = await fetch(
+    `${API_BASE}/api/public/booking/confirmation/${encodeURIComponent(token)}`,
+  );
+  const body = (await response.json().catch(() => null)) as {
+    error?: { message?: string };
+    reservation?: Reservation;
+    guest?: Guest;
+    property?: Property;
+    room?: Room;
+    payment?: Payment | null;
+    cancellationPolicy?: string;
+  } | null;
+  if (!response.ok) {
+    return {
+      ok: false as const,
+      message: body?.error?.message ?? "Confirmation not found.",
+    };
+  }
+  if (!body?.reservation || !body.guest || !body.property || !body.room) {
+    return { ok: false as const, message: "Invalid confirmation response." };
+  }
+  return {
+    ok: true as const,
+    reservation: body.reservation,
+    guest: body.guest,
+    property: body.property,
+    room: body.room,
+    payment: body.payment ?? undefined,
+    cancellationPolicy: body.cancellationPolicy,
+  };
+}
 
 export async function httpBeginBooking(input: BeginBookingInput) {
   const response = await fetch(`${API_BASE}/api/public/booking/begin`, {
