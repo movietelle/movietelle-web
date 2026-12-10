@@ -69,3 +69,5 @@ export interface BookingVerificationError {
   code: "not_found" | "expired" | "invalid";
   message: string;
 }
+
+export type { BookingConfirmPayload } from "@/services/booking/checkout-types";

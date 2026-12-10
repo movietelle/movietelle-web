@@ -1,0 +1,92 @@
+import type {
+  BookingAttempt,
+  BookingHold,
+  PaymentTransaction,
+  Reservation,
+} from "@/types/domain";
+import type { SimulatedPaymentOutcome } from "@/services/booking/payment";
+import type {
+  BeginBookingInput,
+  BookingConfirmPayload,
+} from "@/services/booking/checkout-types";
+
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ??
+  "http://localhost:3001";
+
+export async function httpBeginBooking(input: BeginBookingInput) {
+  const response = await fetch(`${API_BASE}/api/public/booking/begin`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const body = (await response.json().catch(() => null)) as {
+    error?: { message?: string };
+    attempt?: BookingAttempt;
+    hold?: BookingHold;
+  } | null;
+  if (!response.ok) {
+    return {
+      ok: false as const,
+      message: body?.error?.message ?? "Unable to start checkout.",
+    };
+  }
+  if (!body?.attempt || !body.hold) {
+    return { ok: false as const, message: "Invalid checkout response." };
+  }
+  return { ok: true as const, attempt: body.attempt, hold: body.hold };
+}
+
+export async function httpProcessBookingPayment(
+  attemptId: string,
+  outcome: SimulatedPaymentOutcome,
+) {
+  const response = await fetch(
+    `${API_BASE}/api/public/booking/attempts/${encodeURIComponent(attemptId)}/payment`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ outcome }),
+    },
+  );
+  const body = (await response.json().catch(() => null)) as {
+    error?: { message?: string };
+    reservation?: Reservation;
+    confirmationToken?: string;
+    confirm?: BookingConfirmPayload;
+    attempt?: BookingAttempt;
+    hold?: BookingHold;
+    transaction?: unknown;
+  } | null;
+  if (!response.ok) {
+    return {
+      ok: false as const,
+      message: body?.error?.message ?? "Payment could not be processed.",
+      attempt: body?.attempt,
+      hold: body?.hold,
+      transaction: body?.transaction as PaymentTransaction | undefined,
+    };
+  }
+  if (!body?.reservation || !body.confirmationToken) {
+    return { ok: false as const, message: "Invalid payment response." };
+  }
+  return {
+    ok: true as const,
+    reservation: body.reservation,
+    confirmationToken: body.confirmationToken,
+    confirm: body.confirm,
+    attempt: body.attempt,
+    hold: body.hold,
+  };
+}
+
+export async function httpReleaseBookingHold(holdId: string) {
+  const response = await fetch(
+    `${API_BASE}/api/public/booking/holds/${encodeURIComponent(holdId)}/release`,
+    { method: "POST" },
+  );
+  if (!response.ok) {
+    return { ok: false as const };
+  }
+  return { ok: true as const };
+}

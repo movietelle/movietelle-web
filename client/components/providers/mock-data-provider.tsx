@@ -16,8 +16,6 @@ import type {
   BookingHold,
   Guest,
   Payment,
-  PaymentMethod,
-  PaymentOption,
   PaymentTransaction,
   Property,
   Registration,
@@ -53,27 +51,31 @@ import {
   confirmationToken as makeConfirmationToken,
   guestPortalToken,
 } from "@/services/booking/records";
+import type {
+  BeginBookingInput,
+  BeginBookingResult,
+  ProcessPaymentResult,
+} from "@/services/booking/checkout-types";
+import {
+  httpBeginBooking,
+  httpProcessBookingPayment,
+  httpReleaseBookingHold,
+} from "@/services/http/public-booking-api";
+import {
+  httpPatchReservation,
+  httpUpdatePayment,
+  httpUpdateSettings,
+  httpUpdateTask,
+  httpUpsertGuest,
+  httpUpsertProperty,
+  httpUpsertRoom,
+} from "@/services/http/admin-resources-api";
 
-export interface BeginBookingInput {
-  roomTypeId: string;
-  checkIn: string;
-  checkOut: string;
-  adults: number;
-  children: number;
-  guest: BookingAttempt["guest"];
-  additionalGuests: string[];
-  specialRequests: string;
-  paymentOption: PaymentOption;
-  method: PaymentMethod;
-}
-
-export type BeginBookingResult =
-  | { ok: true; attempt: BookingAttempt; hold: BookingHold }
-  | { ok: false; message: string };
-
-export type ProcessPaymentResult =
-  | { ok: true; reservation: Reservation; confirmationToken: string }
-  | { ok: false; message: string };
+export type {
+  BeginBookingInput,
+  BeginBookingResult,
+  ProcessPaymentResult,
+} from "@/services/booking/checkout-types";
 
 const STORAGE_KEY = "movietelle:prototype-data:v1";
 const USE_MOCK_API = process.env.NEXT_PUBLIC_API_URL === "mock";
@@ -92,16 +94,18 @@ interface MockDataContextValue {
   approveRegistration: (reservationId: string) => Promise<void>;
   confirmArrival: (reservationId: string) => Promise<void>;
   completeCheckout: (reservationId: string) => Promise<void>;
-  cancelReservation: (reservationId: string) => void;
-  updateGuest: (guest: Guest) => void;
-  upsertProperty: (property: Property) => void;
-  upsertRoom: (room: Room) => void;
-  updatePayment: (id: string, patch: Partial<Payment>) => void;
-  updateTask: (id: string, patch: Partial<StaffTask>) => void;
-  updateSettings: (patch: Partial<AppData["settings"]>) => void;
+  cancelReservation: (reservationId: string) => Promise<void>;
+  updateGuest: (guest: Guest) => Promise<void>;
+  upsertProperty: (property: Property) => Promise<void>;
+  upsertRoom: (room: Room) => Promise<void>;
+  updatePayment: (id: string, patch: Partial<Payment>) => Promise<void>;
+  updateTask: (id: string, patch: Partial<StaffTask>) => Promise<void>;
+  updateSettings: (patch: Partial<AppData["settings"]>) => Promise<void>;
   addActivity: (activity: Activity) => void;
   resetDemoData: () => void;
-  beginBookingCheckout: (input: BeginBookingInput) => BeginBookingResult;
+  beginBookingCheckout: (
+    input: BeginBookingInput,
+  ) => Promise<BeginBookingResult>;
   processBookingPayment: (
     attemptId: string,
     outcome: SimulatedPaymentOutcome,
@@ -327,9 +331,8 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
 
   const markUnderReview = useCallback(async (reservationId: string) => {
     if (!USE_MOCK_API) {
-      const result = await movietelleApi.markReservationUnderReview(
-        reservationId,
-      );
+      const result =
+        await movietelleApi.markReservationUnderReview(reservationId);
       dispatch({
         type: "reservation/update",
         id: reservationId,
@@ -451,9 +454,8 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
 
   const confirmArrival = useCallback(async (reservationId: string) => {
     if (!USE_MOCK_API) {
-      const result = await movietelleApi.confirmReservationArrival(
-        reservationId,
-      );
+      const result =
+        await movietelleApi.confirmReservationArrival(reservationId);
       dispatch({
         type: "reservation/update",
         id: reservationId,
@@ -554,16 +556,20 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: "checkout/add", record });
   }, []);
 
-  const cancelReservation = useCallback((reservationId: string) => {
+  const cancelReservation = useCallback(async (reservationId: string) => {
+    const patch = {
+      operationalStatus: "cancelled" as const,
+      bookingStatus: "cancelled" as const,
+      lifecycleStatus: "CANCELLED" as const,
+      accessReleasedAt: null,
+    };
+    if (!USE_MOCK_API) {
+      await httpPatchReservation(reservationId, patch);
+    }
     dispatch({
       type: "reservation/update",
       id: reservationId,
-      patch: {
-        operationalStatus: "cancelled",
-        bookingStatus: "cancelled",
-        lifecycleStatus: "CANCELLED",
-        accessReleasedAt: null,
-      },
+      patch,
       activity: activity(
         "registration",
         "Reservation cancelled",
@@ -574,7 +580,16 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const beginBookingCheckout = useCallback(
-    (input: BeginBookingInput): BeginBookingResult => {
+    async (input: BeginBookingInput): Promise<BeginBookingResult> => {
+      if (!USE_MOCK_API) {
+        const result = await httpBeginBooking(input);
+        if (!result.ok) {
+          return result;
+        }
+        dispatch({ type: "booking/hold/add", hold: result.hold });
+        dispatch({ type: "booking/attempt/add", attempt: result.attempt });
+        return result;
+      }
       const startedAt = new Date().toISOString();
       const currentDate = startedAt.slice(0, 10);
       const dates = validateStayDates(
@@ -664,6 +679,67 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
       attemptId: string,
       outcome: SimulatedPaymentOutcome,
     ): Promise<ProcessPaymentResult> => {
+      if (!USE_MOCK_API) {
+        const result = await httpProcessBookingPayment(attemptId, outcome);
+        if (result.ok && result.confirm) {
+          dispatch({
+            type: "booking/confirm",
+            now: result.confirm.now,
+            attemptId: result.confirm.attemptId,
+            holdId: result.confirm.holdId,
+            guest: result.confirm.guest,
+            reservation: result.confirm.reservation,
+            payment: result.confirm.payment,
+            transaction: result.confirm.transaction,
+            activity: activity(
+              "payment",
+              "Direct booking confirmed",
+              `${result.confirm.guest.fullName} booked ${result.confirm.reservation.code} · ${result.confirm.reservation.checkIn} to ${result.confirm.reservation.checkOut}.`,
+              result.confirm.reservation.id,
+            ),
+          });
+          return {
+            ok: true,
+            reservation: result.reservation,
+            confirmationToken: result.confirmationToken,
+          };
+        }
+        if (!result.ok) {
+          const failed = result as {
+            ok: false;
+            message: string;
+            attempt?: BookingAttempt;
+            hold?: BookingHold;
+            transaction?: PaymentTransaction;
+          };
+          if (failed.transaction) {
+            dispatch({
+              type: "booking/transaction/add",
+              transaction: failed.transaction,
+            });
+          }
+          if (failed.attempt) {
+            dispatch({
+              type: "booking/attempt/update",
+              id: failed.attempt.id,
+              patch: {
+                status: failed.attempt.status,
+                paymentState: failed.attempt.paymentState,
+                updatedAt: failed.attempt.updatedAt,
+              },
+            });
+          }
+          if (failed.hold) {
+            dispatch({
+              type: "booking/hold/status",
+              id: failed.hold.id,
+              status: failed.hold.status as BookingHold["status"],
+            });
+          }
+          return { ok: false, message: failed.message };
+        }
+        return { ok: false, message: "Invalid payment response." };
+      }
       const attempt = data.bookingAttempts.find(
         (item) => item.id === attemptId,
       );
@@ -909,15 +985,33 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
     [data],
   );
 
-  const releaseBookingHold = useCallback((holdId: string) => {
+  const releaseBookingHold = useCallback(async (holdId: string) => {
+    if (!USE_MOCK_API) {
+      await httpReleaseBookingHold(holdId);
+    }
     dispatch({ type: "booking/hold/status", id: holdId, status: "released" });
   }, []);
 
   const updatePayment = useCallback(
-    (id: string, patch: Partial<Payment>) => {
+    async (id: string, patch: Partial<Payment>) => {
       const payment = data.payments.find((item) => item.id === id);
       const previousRefund = payment?.refundedAmount ?? 0;
-      dispatch({ type: "payment/update", id, patch });
+      if (!USE_MOCK_API) {
+        const saved = await httpUpdatePayment(id, patch);
+        dispatch({ type: "payment/update", id, patch: saved.payment });
+        if (saved.reservation) {
+          dispatch({
+            type: "reservation/update",
+            id: saved.reservation.id,
+            patch: {
+              paymentStatus: saved.reservation.paymentStatus,
+              balance: saved.reservation.balance,
+            },
+          });
+        }
+      } else {
+        dispatch({ type: "payment/update", id, patch });
+      }
       const nextRefund = patch.refundedAmount ?? previousRefund;
       if (!payment || nextRefund <= previousRefund) {
         return;
@@ -957,13 +1051,37 @@ export function MockDataProvider({ children }: { children: React.ReactNode }) {
       confirmArrival,
       completeCheckout,
       cancelReservation,
-      updateGuest: (guest) => dispatch({ type: "guest/upsert", guest }),
-      upsertProperty: (property) =>
-        dispatch({ type: "property/upsert", property }),
-      upsertRoom: (room) => dispatch({ type: "room/upsert", room }),
+      updateGuest: async (guest) => {
+        if (!USE_MOCK_API) {
+          await httpUpsertGuest(guest);
+        }
+        dispatch({ type: "guest/upsert", guest });
+      },
+      upsertProperty: async (property) => {
+        if (!USE_MOCK_API) {
+          await httpUpsertProperty(property);
+        }
+        dispatch({ type: "property/upsert", property });
+      },
+      upsertRoom: async (room) => {
+        if (!USE_MOCK_API) {
+          await httpUpsertRoom(room);
+        }
+        dispatch({ type: "room/upsert", room });
+      },
       updatePayment,
-      updateTask: (id, patch) => dispatch({ type: "task/update", id, patch }),
-      updateSettings: (patch) => dispatch({ type: "settings/update", patch }),
+      updateTask: async (id, patch) => {
+        if (!USE_MOCK_API) {
+          await httpUpdateTask(id, patch);
+        }
+        dispatch({ type: "task/update", id, patch });
+      },
+      updateSettings: async (patch) => {
+        if (!USE_MOCK_API) {
+          await httpUpdateSettings(patch);
+        }
+        dispatch({ type: "settings/update", patch });
+      },
       addActivity: (item) => dispatch({ type: "activity/add", activity: item }),
       resetDemoData: () => dispatch({ type: "reset", data: createSeedData() }),
       beginBookingCheckout,

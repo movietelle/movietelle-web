@@ -265,9 +265,9 @@ export function CheckoutView({ roomTypeId }: { roomTypeId: string }) {
     setPaymentError("");
   };
 
-  const onSubmit = (values: CheckoutValues) => {
+  const onSubmit = async (values: CheckoutValues) => {
     setPaymentError("");
-    const result = beginBookingCheckout({
+    const result = await beginBookingCheckout({
       roomTypeId,
       checkIn,
       checkOut,

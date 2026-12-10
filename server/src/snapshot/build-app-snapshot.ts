@@ -1,11 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pool } from "../db.js";
-import {
-  type AppData,
-  type Identified,
-  upsertById,
-} from "./app-data.js";
+import { type AppData, type Identified, upsertById } from "./app-data.js";
 
 function loadBaseSnapshot(): AppData {
   const path = join(process.cwd(), "seed/data/app-snapshot.json");
@@ -22,37 +18,70 @@ function asRecord(value: unknown): Record<string, unknown> {
 export async function buildAppSnapshot(): Promise<AppData> {
   const snapshot = loadBaseSnapshot();
 
-  const [properties, rooms, guests, reservations, registrations] =
-    await Promise.all([
-      pool.query<{ id: string; payload: Record<string, unknown> }>(
-        "SELECT id, payload FROM properties",
-      ),
-      pool.query<{ id: string; payload: Record<string, unknown> }>(
-        "SELECT id, payload FROM rooms",
-      ),
-      pool.query<{ id: string; payload: Record<string, unknown> }>(
-        "SELECT id, payload FROM guests",
-      ),
-      pool.query<{
-        id: string;
-        payload: Record<string, unknown>;
-        booking_status: string;
-        operational_status: string;
-      }>(
-        `SELECT id, payload, booking_status, operational_status FROM reservations`,
-      ),
-      pool.query<{ payload: Record<string, unknown> }>(
-        "SELECT payload FROM registrations",
-      ),
-    ]);
+  const [
+    properties,
+    rooms,
+    guests,
+    reservations,
+    registrations,
+    payments,
+    bookingHolds,
+    bookingAttempts,
+    paymentTransactions,
+    tasks,
+    activities,
+    settingsRows,
+  ] = await Promise.all([
+    pool.query<{ id: string; payload: Record<string, unknown> }>(
+      "SELECT id, payload FROM properties",
+    ),
+    pool.query<{ id: string; payload: Record<string, unknown> }>(
+      "SELECT id, payload FROM rooms",
+    ),
+    pool.query<{ id: string; payload: Record<string, unknown> }>(
+      "SELECT id, payload FROM guests",
+    ),
+    pool.query<{
+      id: string;
+      payload: Record<string, unknown>;
+      booking_status: string;
+      operational_status: string;
+    }>(
+      `SELECT id, payload, booking_status, operational_status FROM reservations`,
+    ),
+    pool.query<{ payload: Record<string, unknown> }>(
+      "SELECT payload FROM registrations",
+    ),
+    pool.query<{ id: string; payload: Record<string, unknown> }>(
+      "SELECT id, payload FROM payments",
+    ),
+    pool.query<{ id: string; payload: Record<string, unknown> }>(
+      "SELECT id, payload FROM booking_holds",
+    ),
+    pool.query<{ id: string; payload: Record<string, unknown> }>(
+      "SELECT id, payload FROM booking_attempts",
+    ),
+    pool.query<{ id: string; payload: Record<string, unknown> }>(
+      "SELECT id, payload FROM payment_transactions",
+    ),
+    pool.query<{ id: string; payload: Record<string, unknown> }>(
+      "SELECT id, payload FROM staff_tasks",
+    ),
+    pool.query<{ id: string; payload: Record<string, unknown> }>(
+      "SELECT id, payload FROM activities",
+    ),
+    pool.query<{ payload: Record<string, unknown> }>(
+      "SELECT payload FROM app_settings WHERE id = 'workspace'",
+    ),
+  ]);
 
   let next: AppData = { ...snapshot };
 
   for (const row of properties.rows) {
-    next.properties = upsertById(
-      next.properties as Identified[],
-      { id: row.id, ...row.payload },
-    );
+    next.properties = upsertById(next.properties as Identified[], {
+      id: row.id,
+      ...row.payload,
+    });
   }
 
   for (const row of rooms.rows) {
@@ -89,10 +118,63 @@ export async function buildAppSnapshot(): Promise<AppData> {
     if (!id) {
       continue;
     }
-    next.registrations = upsertById(next.registrations as Identified[], {
-      id,
-      ...payload,
-    } as Identified);
+    next.registrations = upsertById(
+      next.registrations as Identified[],
+      {
+        id,
+        ...payload,
+      } as Identified,
+    );
+  }
+
+  for (const row of payments.rows) {
+    next.payments = upsertById(next.payments as Identified[], {
+      id: row.id,
+      ...row.payload,
+    });
+  }
+
+  for (const row of bookingHolds.rows) {
+    next.bookingHolds = upsertById(next.bookingHolds as Identified[], {
+      id: row.id,
+      ...row.payload,
+    });
+  }
+
+  for (const row of bookingAttempts.rows) {
+    next.bookingAttempts = upsertById(next.bookingAttempts as Identified[], {
+      id: row.id,
+      ...row.payload,
+    });
+  }
+
+  for (const row of paymentTransactions.rows) {
+    next.paymentTransactions = upsertById(
+      next.paymentTransactions as Identified[],
+      { id: row.id, ...row.payload },
+    );
+  }
+
+  for (const row of tasks.rows) {
+    next.tasks = upsertById(next.tasks as Identified[], {
+      id: row.id,
+      ...row.payload,
+    });
+  }
+
+  for (const row of activities.rows) {
+    next.activities = upsertById(next.activities as Identified[], {
+      id: row.id,
+      ...row.payload,
+    });
+  }
+
+  const settingsPayload = settingsRows.rows[0]?.payload;
+  if (settingsPayload && typeof settingsPayload === "object") {
+    next.settings = {
+      ...asRecord(next.settings),
+      ...asRecord(settingsPayload),
+    };
   }
 
   return next;
