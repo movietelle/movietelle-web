@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -315,13 +315,7 @@ export function RegistrationWizard({ token }: { token: string }) {
   if (contextQuery.isPending || !ready) {
     return <WizardSkeleton />;
   }
-  if (
-    contextQuery.isError ||
-    !reservation ||
-    !guest ||
-    !property ||
-    !room
-  ) {
+  if (contextQuery.isError || !reservation || !guest || !property || !room) {
     return <InvalidLink />;
   }
 

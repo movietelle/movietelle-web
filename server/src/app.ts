@@ -1,5 +1,6 @@
 import cors from "cors";
 import express from "express";
+import { asyncRoute } from "./async-route.js";
 import { adminResourcesRouter } from "./routes/admin-resources.js";
 import { guestBookingsRouter } from "./routes/guest-bookings.js";
 import { guestCheckInRouter } from "./routes/guest-check-in.js";
@@ -49,10 +50,27 @@ app.get("/api/neon/config", (_req, res) => {
   }
 });
 
-app.get("/api/neon/smoke", async (_req, res) => {
-  const services = await runNeonSmokeTests();
-  const ok = Object.values(services).every((entry) => entry.ok);
-  res.status(ok ? 200 : 503).json({ ok, services });
-});
+app.get(
+  "/api/neon/smoke",
+  asyncRoute(async (_req, res) => {
+    const services = await runNeonSmokeTests();
+    const ok = Object.values(services).every((entry) => entry.ok);
+    res.status(ok ? 200 : 503).json({ ok, services });
+  }),
+);
+
+app.use(
+  (
+    error: unknown,
+    _req: express.Request,
+    res: express.Response,
+    _next: express.NextFunction,
+  ) => {
+    console.error("request failed", error);
+    if (!res.headersSent) {
+      res.status(500).json({ error: { message: "Internal server error." } });
+    }
+  },
+);
 
 export default app;

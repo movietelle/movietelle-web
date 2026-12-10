@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { asyncRoute } from "../async-route.js";
 import { pool } from "../db.js";
 import { requireAdminAuth } from "../middleware/admin-auth.js";
 import { applyStaffCheckout } from "../staff/apply-checkout.js";
@@ -12,7 +13,7 @@ export const staffReservationsRouter = Router();
 
 staffReservationsRouter.use(requireAdminAuth);
 
-function staffError(message: string, status = 400) {
+function staffError(message: string) {
   return { error: { message } };
 }
 
@@ -63,17 +64,17 @@ async function saveReservationAndRegistration(input: {
 
 staffReservationsRouter.post(
   "/reservations/:id/under-review",
-  async (req, res) => {
+  asyncRoute(async (req, res) => {
     const reservationId = String(req.params.id ?? "");
     try {
       const row = await loadStaffReservation(reservationId);
       if (!row) {
-        return res.status(404).json(staffError("Reservation not found.", 404));
+        return res.status(404).json(staffError("Reservation not found."));
       }
-      if (
-        isReservationExpired(row.booking_status, row.operational_status)
-      ) {
-        return res.status(410).json(staffError("This reservation has expired."));
+      if (isReservationExpired(row.booking_status, row.operational_status)) {
+        return res
+          .status(410)
+          .json(staffError("This reservation has expired."));
       }
       if (registrationStatus(row) !== "submitted") {
         return res
@@ -112,81 +113,88 @@ staffReservationsRouter.post(
       console.error("staff under-review failed", error);
       return res
         .status(500)
-        .json(staffError("Unable to update this reservation right now.", 500));
+        .json(staffError("Unable to update this reservation right now."));
     }
-  },
+  }),
 );
 
-staffReservationsRouter.post("/reservations/:id/approve", async (req, res) => {
-  const reservationId = String(req.params.id ?? "");
-  try {
-    const row = await loadStaffReservation(reservationId);
-    if (!row) {
-      return res.status(404).json(staffError("Reservation not found.", 404));
-    }
-    if (isReservationExpired(row.booking_status, row.operational_status)) {
-      return res.status(410).json(staffError("This reservation has expired."));
-    }
-    if (registrationStatus(row) !== "under_review") {
-      return res
-        .status(409)
-        .json(staffError("Only registrations under review can be approved."));
-    }
-
-    const releasedAt = new Date().toISOString();
-    const reservation = {
-      ...row.reservation_payload,
-      registrationStatus: "approved",
-      operationalStatus: "ready_for_arrival",
-      accessReleasedAt: releasedAt,
-    };
-    const registration = row.registration_payload
-      ? {
-          ...row.registration_payload,
-          status: "approved",
-          reviewNote: null,
-          updatedAt: releasedAt,
-        }
-      : null;
-
-    await saveReservationAndRegistration({
-      row,
-      reservation,
-      operationalStatus: "ready_for_arrival",
-      registration,
-      registrationStatus: "approved",
-    });
-
-    return res.json({
-      reservation,
-      registration,
-    });
-  } catch (error) {
-    console.error("staff approve failed", error);
-    return res
-      .status(500)
-      .json(staffError("Unable to approve this registration right now.", 500));
-  }
-});
-
 staffReservationsRouter.post(
-  "/reservations/:id/confirm-arrival",
-  async (req, res) => {
+  "/reservations/:id/approve",
+  asyncRoute(async (req, res) => {
     const reservationId = String(req.params.id ?? "");
     try {
       const row = await loadStaffReservation(reservationId);
       if (!row) {
-        return res.status(404).json(staffError("Reservation not found.", 404));
+        return res.status(404).json(staffError("Reservation not found."));
       }
-      if (
-        isReservationExpired(row.booking_status, row.operational_status)
-      ) {
-        return res.status(410).json(staffError("This reservation has expired."));
+      if (isReservationExpired(row.booking_status, row.operational_status)) {
+        return res
+          .status(410)
+          .json(staffError("This reservation has expired."));
+      }
+      if (registrationStatus(row) !== "under_review") {
+        return res
+          .status(409)
+          .json(staffError("Only registrations under review can be approved."));
+      }
+
+      const releasedAt = new Date().toISOString();
+      const reservation = {
+        ...row.reservation_payload,
+        registrationStatus: "approved",
+        operationalStatus: "ready_for_arrival",
+        accessReleasedAt: releasedAt,
+      };
+      const registration = row.registration_payload
+        ? {
+            ...row.registration_payload,
+            status: "approved",
+            reviewNote: null,
+            updatedAt: releasedAt,
+          }
+        : null;
+
+      await saveReservationAndRegistration({
+        row,
+        reservation,
+        operationalStatus: "ready_for_arrival",
+        registration,
+        registrationStatus: "approved",
+      });
+
+      return res.json({
+        reservation,
+        registration,
+      });
+    } catch (error) {
+      console.error("staff approve failed", error);
+      return res
+        .status(500)
+        .json(staffError("Unable to approve this registration right now."));
+    }
+  }),
+);
+
+staffReservationsRouter.post(
+  "/reservations/:id/confirm-arrival",
+  asyncRoute(async (req, res) => {
+    const reservationId = String(req.params.id ?? "");
+    try {
+      const row = await loadStaffReservation(reservationId);
+      if (!row) {
+        return res.status(404).json(staffError("Reservation not found."));
+      }
+      if (isReservationExpired(row.booking_status, row.operational_status)) {
+        return res
+          .status(410)
+          .json(staffError("This reservation has expired."));
       }
       if (row.operational_status !== "ready_for_arrival") {
         return res
           .status(409)
-          .json(staffError("Arrival can only be confirmed when access is ready."));
+          .json(
+            staffError("Arrival can only be confirmed when access is ready."),
+          );
       }
 
       const confirmedAt = new Date().toISOString();
@@ -235,33 +243,40 @@ staffReservationsRouter.post(
       console.error("staff confirm-arrival failed", error);
       return res
         .status(500)
-        .json(staffError("Unable to confirm arrival right now.", 500));
+        .json(staffError("Unable to confirm arrival right now."));
     }
-  },
+  }),
 );
 
-staffReservationsRouter.post("/reservations/:id/checkout", async (req, res) => {
-  const reservationId = String(req.params.id ?? "");
-  try {
-    const row = await loadStaffReservation(reservationId);
-    if (!row) {
-      return res.status(404).json(staffError("Reservation not found.", 404));
-    }
-    if (isReservationExpired(row.booking_status, row.operational_status)) {
-      return res.status(410).json(staffError("This reservation has expired."));
-    }
-    if (row.operational_status !== "checked_in") {
-      return res
-        .status(409)
-        .json(staffError("Check-out is only available for checked-in guests."));
-    }
+staffReservationsRouter.post(
+  "/reservations/:id/checkout",
+  asyncRoute(async (req, res) => {
+    const reservationId = String(req.params.id ?? "");
+    try {
+      const row = await loadStaffReservation(reservationId);
+      if (!row) {
+        return res.status(404).json(staffError("Reservation not found."));
+      }
+      if (isReservationExpired(row.booking_status, row.operational_status)) {
+        return res
+          .status(410)
+          .json(staffError("This reservation has expired."));
+      }
+      if (row.operational_status !== "checked_in") {
+        return res
+          .status(409)
+          .json(
+            staffError("Check-out is only available for checked-in guests."),
+          );
+      }
 
-    const { reservation, checkOut } = await applyStaffCheckout(row);
-    return res.json({ reservation, checkOut });
-  } catch (error) {
-    console.error("staff checkout failed", error);
-    return res
-      .status(500)
-      .json(staffError("Unable to complete check-out right now.", 500));
-  }
-});
+      const { reservation, checkOut } = await applyStaffCheckout(row);
+      return res.json({ reservation, checkOut });
+    } catch (error) {
+      console.error("staff checkout failed", error);
+      return res
+        .status(500)
+        .json(staffError("Unable to complete check-out right now."));
+    }
+  }),
+);

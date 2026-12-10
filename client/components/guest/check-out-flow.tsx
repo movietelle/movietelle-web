@@ -40,7 +40,7 @@ const checkoutSchema = z.object({
 type CheckoutValues = z.infer<typeof checkoutSchema>;
 
 export function CheckOutFlow({ token }: { token: string }) {
-  const { data, ready, submitGuestCheckout } = useMockData();
+  const { ready, submitGuestCheckout } = useMockData();
   const { toast } = useToast();
   const normalizedToken = token.trim().toLowerCase();
   const contextQuery = useQuery({

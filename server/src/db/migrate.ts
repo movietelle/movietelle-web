@@ -27,7 +27,7 @@ export async function runMigrations(): Promise<void> {
     `);
     const files = readdirSync(migrationsDirectory())
       .filter((name) => name.endsWith(".sql"))
-      .sort();
+      .toSorted((a, b) => a.localeCompare(b));
     for (const file of files) {
       const version = file.replace(/\.sql$/, "");
       const applied = await client.query(
