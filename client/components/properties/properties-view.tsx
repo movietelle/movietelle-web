@@ -13,7 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { usePropertyFilter } from "@/components/providers/property-provider";
 import { usePagination } from "@/hooks/use-pagination";
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrency } from "@/lib/format";
 
 export function PropertiesView() {
-  const { data, ready } = useMockData();
+  const { data, ready } = useAppData();
   const { selectedPropertyId, setSelectedPropertyId } = usePropertyFilter();
   const [query, setQuery] = useState("");
 

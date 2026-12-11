@@ -7,14 +7,13 @@ import {
   type SealedLiveQuery,
 } from "@neon/realtime/client";
 import { useEffect, useRef } from "react";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { usePropertyFilter } from "@/components/providers/property-provider";
 import {
   httpSealAdminQueuesLiveQuery,
   type AdminQueueLiveRow,
 } from "@/services/http/admin-realtime-api";
 
-const USE_MOCK_API = process.env.NEXT_PUBLIC_API_URL === "mock";
 const REALTIME_URL = process.env.NEXT_PUBLIC_NEON_REALTIME_URL?.trim();
 
 let sharedClient: ReturnType<typeof createRealtimeClient> | null = null;
@@ -32,7 +31,7 @@ function getRealtimeClient() {
 const REFRESH_DEBOUNCE_MS = 400;
 
 export function AdminLiveSync() {
-  const { refreshSnapshotFromApi } = useMockData();
+  const { refreshSnapshotFromApi } = useAppData();
   const { selectedPropertyId } = usePropertyFilter();
   const refreshRef = useRef(refreshSnapshotFromApi);
 
@@ -41,7 +40,7 @@ export function AdminLiveSync() {
   }, [refreshSnapshotFromApi]);
 
   useEffect(() => {
-    if (USE_MOCK_API || !REALTIME_URL) {
+    if (!REALTIME_URL) {
       return;
     }
 

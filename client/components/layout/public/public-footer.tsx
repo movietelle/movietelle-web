@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
-import { createSeedData } from "@/services/mock/seed";
+import { defaultWorkspaceSettings } from "@/services/app-data/defaults";
 
 export function PublicFooter() {
-  const { settings } = createSeedData();
+  const settings = defaultWorkspaceSettings();
   return (
     <footer className="mt-auto bg-primary text-white">
       <div className="mx-auto grid w-full max-w-7xl gap-10 px-5 py-12 sm:px-8 md:grid-cols-[1.3fr_1fr_1fr]">
@@ -64,7 +64,7 @@ export function PublicFooter() {
             </li>
             <li>
               <Link href="/settings" className="hover:text-white">
-                Prototype settings
+                Staff settings
               </Link>
             </li>
             <li>
@@ -78,10 +78,10 @@ export function PublicFooter() {
       <div className="border-t border-white/15">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-5 py-5 text-[11px] leading-5 text-white/55 sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <p>
-            Frontend prototype. Bookings and payments are simulated in this
-            browser and are not sent to a real property.
+            Direct bookings sync with the Movietelle API. Payments remain
+            simulated until a live processor is connected.
           </p>
-          <p>No real payment is collected.</p>
+          <p>No real card is charged in this demo environment.</p>
         </div>
       </div>
     </footer>

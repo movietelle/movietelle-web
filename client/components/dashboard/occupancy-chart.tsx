@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { usePropertyFilter } from "@/components/providers/property-provider";
 import { useToday } from "@/hooks/use-today";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,7 +21,7 @@ import { cn } from "@/lib/cn";
 type Metric = "occupancy" | "revenue";
 
 export function OccupancyChart() {
-  const { data } = useMockData();
+  const { data } = useAppData();
   const { selectedPropertyId } = usePropertyFilter();
   const today = useToday();
   const [metric, setMetric] = useState<Metric>("occupancy");

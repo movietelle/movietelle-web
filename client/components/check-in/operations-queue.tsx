@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { ChevronRight, ClipboardCheck, Search } from "lucide-react";
 import { ReservationDetailDrawer } from "@/components/check-in/reservation-detail-drawer";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { usePropertyFilter } from "@/components/providers/property-provider";
 import { usePagination } from "@/hooks/use-pagination";
 import { Avatar } from "@/components/ui/avatar";
@@ -43,7 +43,7 @@ export function OperationsQueue({
   compact?: boolean;
   initialStatus?: string;
 }) {
-  const { data } = useMockData();
+  const { data } = useAppData();
   const { selectedPropertyId } = usePropertyFilter();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState(initialStatus);

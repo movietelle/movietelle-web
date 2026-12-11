@@ -13,7 +13,7 @@ import {
   MapPin,
   UserRound,
 } from "lucide-react";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { useToday } from "@/hooks/use-today";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -65,7 +65,7 @@ export function ReservationDetailDrawer({
     approveRegistration,
     confirmArrival,
     completeCheckout,
-  } = useMockData();
+  } = useAppData();
   const { toast } = useToast();
   const today = useToday();
   const [openingId, setOpeningId] = useState(false);

@@ -6,7 +6,7 @@ import { GuestLinkList } from "@/components/guest/guest-link-list";
 import { GuestContainer } from "@/components/layout/guest/guest-container";
 import { GuestPageHeading } from "@/components/layout/guest/guest-page-heading";
 import { Card } from "@/components/ui/card";
-import { demoTokens } from "@/services/mock/seed";
+import { DEMO_CHECK_IN_BOOKINGS } from "@/lib/demo-bookings";
 
 export const metadata: Metadata = {
   title: "Guest check-in",
@@ -68,7 +68,7 @@ export default function CheckInStartPage() {
             </p>
             <div className="mt-4">
               <GuestLinkList
-                items={demoTokens.slice(0, 4).map((item) => ({
+                items={DEMO_CHECK_IN_BOOKINGS.map((item) => ({
                   id: item.token,
                   code: item.code,
                   name: item.guestName,

@@ -5,13 +5,13 @@ import { Building2, MapPin, Search } from "lucide-react";
 import { PublicContainer } from "@/components/layout/public/public-container";
 import { PublicPageHeading } from "@/components/layout/public/public-page-heading";
 import { PropertyCard } from "@/components/public/property-card";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SearchInput, Select } from "@/components/ui/input";
 import { PageSkeleton } from "@/components/ui/skeleton";
 
 export function PropertyListingView() {
-  const { data, ready } = useMockData();
+  const { data, ready } = useAppData();
   const [query, setQuery] = useState("");
   const [city, setCity] = useState("all");
   const [sort, setSort] = useState("recommended");

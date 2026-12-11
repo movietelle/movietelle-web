@@ -2,13 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, ChevronDown, Settings2 } from "lucide-react";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { Avatar } from "@/components/ui/avatar";
 import { DropdownMenu } from "@/components/ui/dropdown";
 
 export function AdminUserMenu() {
   const router = useRouter();
-  const { data } = useMockData();
+  const { data } = useAppData();
   const workspaceName = data.settings.propertyName;
 
   return (
@@ -27,11 +27,6 @@ export function AdminUserMenu() {
           {
             label: "Settings",
             icon: <Settings2 className="size-3.5" aria-hidden />,
-            onSelect: () => router.push("/settings"),
-          },
-          {
-            label: "Restore demo data…",
-            icon: <ArrowUpRight className="size-3.5" aria-hidden />,
             onSelect: () => router.push("/settings"),
           },
           {

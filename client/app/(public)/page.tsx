@@ -10,22 +10,12 @@ import {
   Sparkles,
 } from "lucide-react";
 import { BookingSearchForm } from "@/components/public/booking-search-form";
-import { PropertyCard } from "@/components/public/property-card";
+import { FeaturedProperties } from "@/components/public/featured-properties";
 import { PublicContainer } from "@/components/layout/public/public-container";
 import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
-import { createSeedData } from "@/services/mock/seed";
 
 export default function HomePage() {
-  const data = createSeedData();
-  const featured = data.properties.slice(0, 3);
-  const startingRate = (propertyId: string) => {
-    const rates = data.rooms
-      .filter((room) => room.propertyId === propertyId)
-      .map((room) => room.ratePerNight);
-    return rates.length ? Math.min(...rates) : 0;
-  };
-
   return (
     <>
       <section className="relative overflow-hidden border-b border-line">
@@ -91,47 +81,7 @@ export default function HomePage() {
         </PublicContainer>
       </section>
 
-      <section>
-        <PublicContainer padding={false} className="py-16">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="text-[11px] font-semibold tracking-[0.16em] text-primary uppercase">
-                Our properties
-              </p>
-              <h2 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-ink sm:text-3xl">
-                A small collection, thoughtfully kept
-              </h2>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-muted">
-                City residences, island rooms, and a cool hillside retreat —
-                each with its own character and a team ready to welcome you.
-              </p>
-            </div>
-            <Link
-              href="/properties"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-            >
-              All properties <ArrowRight className="size-4" aria-hidden />
-            </Link>
-          </div>
-
-          <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {featured.map((property) => (
-              <PropertyCard
-                key={property.id}
-                property={property}
-                startingRate={startingRate(property.id)}
-                roomTypeCount={
-                  new Set(
-                    data.rooms
-                      .filter((room) => room.propertyId === property.id)
-                      .map((room) => room.type),
-                  ).size
-                }
-              />
-            ))}
-          </div>
-        </PublicContainer>
-      </section>
+      <FeaturedProperties />
 
       <section
         id="why-book-direct"

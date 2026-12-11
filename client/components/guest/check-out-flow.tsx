@@ -15,7 +15,7 @@ import {
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { StaySummary } from "@/components/guest/stay-summary";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -40,7 +40,7 @@ const checkoutSchema = z.object({
 type CheckoutValues = z.infer<typeof checkoutSchema>;
 
 export function CheckOutFlow({ token }: { token: string }) {
-  const { ready, submitGuestCheckout } = useMockData();
+  const { ready, submitGuestCheckout } = useAppData();
   const { toast } = useToast();
   const normalizedToken = token.trim().toLowerCase();
   const contextQuery = useQuery({

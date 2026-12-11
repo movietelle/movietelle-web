@@ -4,8 +4,7 @@ Movietelle is a short-term rental operations platform centered on a public
 booking website, digital guest self check-in, and staff operations. This
 repository contains a Next.js frontend and an Express + TypeScript API backed
 by [Neon](https://neon.tech) (Postgres, Auth, object storage, and related
-services). The client can run against the live API or keep the original in-browser
-mock provider for demos and offline work.
+services). The client reads and writes through the Express API.
 
 ## Workspaces
 
@@ -31,11 +30,10 @@ Open <http://localhost:3000> (API default <http://localhost:3001>). The root pag
 is the customer-facing booking website; staff tools live under the dashboard and
 guest self check-in remains at `/check-in`.
 
-### API vs mock data
+### API URL
 
-By default the client calls the Express API at `http://localhost:3001`. Set
-`NEXT_PUBLIC_API_URL=mock` in `client/.env.local` to use the original mock
-provider only (no server required for guest/admin flows that are wired to HTTP).
+The client calls the Express API at `http://localhost:3001` via
+`NEXT_PUBLIC_API_URL` (see `client/.env.example`).
 
 Copy `client/.env.example` → `client/.env.local` and `server/.env.example` →
 `server/.env.local`. Neon branch credentials are written to `server/.env.local`
@@ -81,7 +79,7 @@ client/
 │   │   ├── public/              # Public header, content, footer
 │   │   ├── guest/               # Header, content, footer
 │   │   └── ...                  # Search, page header, brand, nav config
-│   ├── providers/               # Toast, mock data, property filter, today
+│   ├── providers/               # Toast, app data, property filter, today
 │   ├── public/                  # Booking search, property cards, checkout, confirmation
 │   ├── ui/                      # Custom UI primitives (no component library)
 │   └── ...                      # Feature-specific components
@@ -91,7 +89,8 @@ client/
 │   ├── booking/                 # Availability, pricing, holds/attempts, payment boundary
 │   ├── contracts.ts             # MovietelleApi contract (guest + staff + snapshot)
 │   ├── http/                    # HTTP client (`movietelle-api`, admin JWT helper, ID upload)
-│   └── mock/                    # Seed data, simulated API, state reducer
+│   ├── app-data/                # Client reducer (cache over API snapshot)
+│   └── seed/                    # Baseline dataset for Postgres export
 ├── lib/auth/                    # Neon Auth client/server helpers (staff sign-in)
 ├── app/api/auth/                # Neon Auth proxy; app/api/admin/access-token JWT bridge
 ├── proxy.ts                     # Protects staff routes when Neon Auth is configured
@@ -143,14 +142,11 @@ consistent 4px spacing rhythm.
 
 ## Prototype behavior
 
-- Mock data lives in `client/services/mock/seed.ts`, never inside components.
-- `MockDataProvider` keeps UI state. In HTTP mode it hydrates from
-  `GET /api/snapshot` on load and persists guest registration, check-out, and
-  staff queue actions through the API; other admin edits remain local until wired.
-- `movietelleApi` selects `httpMovietelleApi` or `mockApi` from
-  `NEXT_PUBLIC_API_URL`. Guest check-in context, registration submit, booking
-  verify, guest check-out, ID upload presigns, admin snapshot, and staff
-  check-in desk transitions use the HTTP implementation when not in mock mode.
+- Baseline demo data lives in `client/services/seed/data.ts` (exported to
+  `server/seed/data/app-snapshot.json`), never inside components.
+- `AppDataProvider` hydrates from `GET /api/snapshot` and persists guest
+  registration, check-out, public booking checkout, staff desk actions, and
+  admin CRUD through the Express API (`movietelleApi` → `httpMovietelleApi`).
 - Booking tokens, IDs, addresses, and emails are fictional examples.
 - Time-dependent values are read after mount through `TodayProvider` because
   Next.js 16 Cache Components rejects `new Date()` during prerendering.
@@ -163,9 +159,8 @@ consistent 4px spacing rhythm.
 - Public availability is calculated from overlapping confirmed reservations,
   active holds, and date-based room blocks. Room status and booking lifecycle
   are separate concepts.
-- New public bookings, payments, and refund transactions flow through the same
-  mock reducer and appear in the staff reservations, calendar, and payments
-  views. There is no second reservation store.
+- New public bookings, payments, and refund transactions persist via the API
+  and appear in the staff reservations, calendar, and payments views.
 - Static property QR codes initiate booking lookup; they do not grant access.
 - `autoReleaseAccess` is a saved preference only; release always requires staff
   confirmation in this prototype.
@@ -223,10 +218,8 @@ consistent 4px spacing rhythm.
 
 ## Current limitations
 
-- In HTTP mode, public booking checkout and most admin writes persist through
-  the Express API; the in-browser reducer is a cache hydrated from
-  `GET /api/snapshot` (staff JWT when auth is required). Mock-only mode still
-  uses `localStorage`.
+- The in-browser reducer is a cache hydrated from `GET /api/snapshot` (staff
+  JWT when auth is required); writes go through the Express API.
 - Staff sign-in and API JWT enforcement are optional in local development
   (`NEXT_PUBLIC_NEON_AUTH_ENABLED`, `ADMIN_AUTH_REQUIRED`); production API
   hosts require admin JWTs unless `ALLOW_UNAUTHENTICATED_ADMIN_API=true`.

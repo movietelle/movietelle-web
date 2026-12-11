@@ -12,16 +12,16 @@ import {
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SearchInput } from "@/components/ui/input";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { formatCurrency } from "@/lib/format";
-import { demoTokens } from "@/services/mock/seed";
+import { DEMO_BOOKING_REFERENCE } from "@/lib/demo-bookings";
 
 export function HeaderSearch() {
   const router = useRouter();
-  const { data } = useMockData();
+  const { data } = useAppData();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const demo = demoTokens[0];
+  const demoReference = DEMO_BOOKING_REFERENCE;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -120,11 +120,7 @@ export function HeaderSearch() {
         <SearchInput
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder={
-            demo
-              ? `Try demo data: ${demo.code} or ${demo.guestName}`
-              : "Search by booking code or guest name"
-          }
+          placeholder={`Try demo booking: ${demoReference}`}
           aria-label="Search query"
         />
         <div className="mt-4">

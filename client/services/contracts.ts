@@ -9,10 +9,7 @@ import type {
   Room,
 } from "@/types/domain";
 
-/**
- * Contract for the Express + TypeScript API.
- * The prototype implements it with local mock data when NEXT_PUBLIC_API_URL=mock.
- */
+/** Contract for the Express + TypeScript API. */
 export interface CheckInContext {
   reservation: Reservation;
   guest: Guest;

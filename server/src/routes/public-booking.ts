@@ -2,6 +2,7 @@ import { Router } from "express";
 import { asyncRoute } from "../async-route.js";
 import {
   beginPublicBooking,
+  expirePublicHoldForTests,
   getPublicBookingConfirmation,
   processPublicBookingPayment,
   releasePublicHold,
@@ -118,3 +119,17 @@ publicBookingRouter.post(
     }
   }),
 );
+
+if (process.env.ACCEPTANCE_HELPERS === "true") {
+  publicBookingRouter.post(
+    "/booking/holds/:holdId/expire",
+    asyncRoute(async (req, res) => {
+      const holdId = String(req.params.holdId ?? "");
+      const result = await expirePublicHoldForTests(holdId);
+      if (!result.ok) {
+        return res.status(404).json(badRequest(result.message));
+      }
+      return res.json({ hold: result.hold });
+    }),
+  );
+}

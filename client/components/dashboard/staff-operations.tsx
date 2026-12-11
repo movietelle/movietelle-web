@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { HeartHandshake, House, Wrench } from "lucide-react";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatTime } from "@/lib/dates";
@@ -15,7 +15,7 @@ const taskIcons: Record<StaffTask["type"], typeof House> = {
 };
 
 export function StaffOperations() {
-  const { data, updateTask } = useMockData();
+  const { data, updateTask } = useAppData();
   const router = useRouter();
   const openTasks = data.tasks.filter((task) => task.status !== "done");
   const readyRooms = data.rooms.filter(

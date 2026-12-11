@@ -15,7 +15,7 @@ import {
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { PageHeader } from "@/components/layout/page-header";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { usePropertyFilter } from "@/components/providers/property-provider";
 import { usePagination } from "@/hooks/use-pagination";
 import { Avatar } from "@/components/ui/avatar";
@@ -83,7 +83,7 @@ function PaymentEditDialog({
   entry: PaymentLedgerEntry;
   onClose: () => void;
 }) {
-  const { updatePayment } = useMockData();
+  const { updatePayment } = useAppData();
   const { toast } = useToast();
   const {
     register,
@@ -260,7 +260,7 @@ function PaymentEditDialog({
 }
 
 export function PaymentsView() {
-  const { data, ready, updatePayment } = useMockData();
+  const { data, ready, updatePayment } = useAppData();
   const { selectedPropertyId } = usePropertyFilter();
   const { toast } = useToast();
   const [query, setQuery] = useState("");

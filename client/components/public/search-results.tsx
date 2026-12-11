@@ -8,7 +8,7 @@ import { BookingSearchForm } from "@/components/public/booking-search-form";
 import { RoomTypeCard } from "@/components/public/room-type-card";
 import { PublicContainer } from "@/components/layout/public/public-container";
 import { PublicPageHeading } from "@/components/layout/public/public-page-heading";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { buttonStyles } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +26,7 @@ import { configuredDepositAmount } from "@/services/booking/pricing";
 export function SearchResultsView() {
   const params = useSearchParams();
   const today = useToday();
-  const { data, ready } = useMockData();
+  const { data, ready } = useAppData();
   const now = useNow();
 
   const checkIn = params.get("checkIn") || (today ? addDays(today, 1) : "");

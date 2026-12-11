@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   BellRing,
   Building2,
   CreditCard,
   KeyRound,
-  RotateCcw,
   Save,
   ShieldCheck,
   TriangleAlert,
@@ -15,11 +14,10 @@ import {
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { PageHeader } from "@/components/layout/page-header";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
-import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { Field } from "@/components/ui/field";
 import { Switch } from "@/components/ui/form-controls";
 import { Input, Select, Textarea } from "@/components/ui/input";
@@ -89,9 +87,8 @@ function valuesFromSettings(settings: AppData["settings"]): SettingsFormValues {
 }
 
 export function SettingsView() {
-  const { data, ready, updateSettings, resetDemoData } = useMockData();
+  const { data, ready, updateSettings } = useAppData();
   const { toast } = useToast();
-  const [confirmOpen, setConfirmOpen] = useState(false);
   const {
     register,
     handleSubmit,
@@ -113,7 +110,7 @@ export function SettingsView() {
     updateSettings(values);
     reset(values);
     toast.success("Settings saved", {
-      description: "Prototype preferences are stored on this device.",
+      description: "Portfolio settings were updated.",
     });
   });
 
@@ -121,14 +118,6 @@ export function SettingsView() {
     reset(valuesFromSettings(data.settings));
     toast.info("Changes discarded", {
       description: "The last saved settings were restored in this form.",
-    });
-  };
-
-  const restoreDemoData = () => {
-    resetDemoData();
-    setConfirmOpen(false);
-    toast.warning("Demo data restored", {
-      description: "Local prototype changes were replaced with seed data.",
     });
   };
 
@@ -450,39 +439,6 @@ export function SettingsView() {
           </CardBody>
         </Card>
       </form>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Demo data</CardTitle>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setConfirmOpen(true)}
-          >
-            <RotateCcw className="size-3.5" aria-hidden />
-            Restore all demo data
-          </Button>
-        </CardHeader>
-        <CardBody className="text-xs leading-5 text-muted">
-          Replace every local prototype change—including guests, reservations,
-          rooms, payments, and settings—with the original seed dataset.
-        </CardBody>
-      </Card>
-
-      <ConfirmationDialog
-        open={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
-        onConfirm={restoreDemoData}
-        title="Restore demo data?"
-        description="This clears local prototype changes on this device."
-        confirmLabel="Restore data"
-      >
-        <p className="text-sm leading-6 text-muted">
-          All edited reservations, guest profiles, room statuses, payment
-          records, and settings will return to their seeded values. This action
-          only affects the local prototype.
-        </p>
-      </ConfirmationDialog>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   expectNoHorizontalOverflow,
   screenshot,
+  expireNewestBookingHold,
   snapshot,
   watchConsole,
 } from "./helpers";
@@ -309,16 +310,7 @@ test.describe("public booking website", () => {
     page,
   }) => {
     await reserveFirstRoom(page);
-    const data = await snapshot(page);
-    const holds = data.bookingHolds as Array<Record<string, unknown>>;
-    holds[0].expiresAt = new Date(Date.now() - 60_000).toISOString();
-    await page.evaluate(
-      ([key, value]) => localStorage.setItem(key, value),
-      [
-        "movietelle:prototype-data:v1",
-        JSON.stringify({ ...data, bookingHolds: holds }),
-      ],
-    );
+    await expireNewestBookingHold(page);
     await page.reload();
     await expect(
       page.getByText("Your room hold has expired", { exact: true }),

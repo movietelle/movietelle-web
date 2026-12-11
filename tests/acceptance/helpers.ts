@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
-export const STORAGE_KEY = "movietelle:prototype-data:v1";
+const API_BASE =
+  process.env.MOVIETELLE_API_URL?.replace(/\/$/, "") ?? "http://localhost:3001";
 
 export type Snapshot = {
   reservations: Array<Record<string, unknown> & { id: string; code: string }>;
@@ -8,17 +9,21 @@ export type Snapshot = {
     Record<string, unknown> & { id: string; amount: number; status: string }
   >;
   registrations: Array<Record<string, unknown> & { id: string }>;
+  checkOuts: Array<Record<string, unknown>>;
+  bookingHolds: Array<Record<string, unknown> & { id: string }>;
+  bookingAttempts: Array<Record<string, unknown>>;
+  guests: Array<Record<string, unknown> & { email?: string }>;
   settings: Record<string, unknown>;
   [key: string]: unknown;
 };
 
 export async function snapshot(page: Page): Promise<Snapshot> {
-  const raw = await page.evaluate(
-    (key) => localStorage.getItem(key),
-    STORAGE_KEY,
-  );
-  expect(raw, "prototype data should be persisted").not.toBeNull();
-  return JSON.parse(raw as string) as Snapshot;
+  const response = await page.request.get(`${API_BASE}/api/snapshot`);
+  expect(
+    response.ok(),
+    `GET /api/snapshot failed (${response.status()}). Start the API at ${API_BASE} with ADMIN_AUTH_REQUIRED unset or false.`,
+  ).toBeTruthy();
+  return (await response.json()) as Snapshot;
 }
 
 export async function reservationByCode(page: Page, code: string) {
@@ -111,4 +116,12 @@ export async function expectNoHorizontalOverflow(page: Page) {
     overflow.documentWidth,
     `horizontal overflow: ${overflow.documentWidth} > ${overflow.viewportWidth}`,
   ).toBeLessThanOrEqual(overflow.viewportWidth + 1);
+}
+
+/** Expire the most recent active booking hold via the acceptance test hook. */
+export async function expireNewestBookingHold(page: Page) {
+  const response = await page.request.post(
+    `${API_BASE}/api/test/acceptance/expire-newest-hold`,
+  );
+  expect(response.ok()).toBeTruthy();
 }

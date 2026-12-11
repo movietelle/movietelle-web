@@ -7,17 +7,13 @@ import { GuestContainer } from "@/components/layout/guest/guest-container";
 import { GuestPageHeading } from "@/components/layout/guest/guest-page-heading";
 import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { demoTokens } from "@/services/mock/seed";
+import { DEMO_CHECK_OUT_BOOKINGS } from "@/lib/demo-bookings";
 
 export const metadata: Metadata = {
   title: "Guest check-out",
 };
 
 export default function CheckOutStartPage() {
-  const departures = demoTokens.filter(
-    (item) => item.operationalStatus === "checked_in",
-  );
-
   return (
     <GuestContainer width="compact" className="py-10 sm:py-16">
       <GuestPageHeading
@@ -50,7 +46,7 @@ export default function CheckOutStartPage() {
           </p>
           <div className="mt-4">
             <GuestLinkList
-              items={departures.map((item) => ({
+              items={DEMO_CHECK_OUT_BOOKINGS.map((item) => ({
                 id: item.token,
                 code: item.code,
                 name: item.guestName,

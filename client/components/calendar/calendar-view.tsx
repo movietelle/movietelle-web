@@ -15,7 +15,7 @@ import {
   Search,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { usePropertyFilter } from "@/components/providers/property-provider";
 import { useToday } from "@/hooks/use-today";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -58,7 +58,7 @@ const stayIcon: Record<StayKind, React.ReactNode> = {
 };
 
 export function CalendarView() {
-  const { data, ready } = useMockData();
+  const { data, ready } = useAppData();
   const { selectedPropertyId } = usePropertyFilter();
   const todayValue = useToday();
   const [cursor, setCursor] = useState<{ year: number; month: number } | null>(

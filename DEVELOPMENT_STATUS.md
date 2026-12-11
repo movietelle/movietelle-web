@@ -5,10 +5,9 @@ Last updated: 10 December 2026 — public booking + admin writes on Neon
 ## Current state
 
 Frontend milestones 1–8 remain complete (public booking website, Playwright
-acceptance, shared shells, and mock-driven admin). **Milestone 9** (commits
+acceptance, shared shells, and API-backed admin). **Milestone 9** (commits
 `42c0114`…`30f7916`) implements the Express API on Neon and wires the client
-guest portal plus staff check-in/check-out queue to HTTP when
-`NEXT_PUBLIC_API_URL` is not `mock`.
+guest portal plus staff check-in/check-out queue to HTTP.
 
 Delivered in milestone 9:
 
@@ -29,16 +28,15 @@ public booking persistence):
 
 - Public booking: `POST /api/public/booking/begin`, payment on
   `/api/public/booking/attempts/:id/payment`, hold release, and
-  `GET /api/public/booking/confirmation/:token`; client `MockDataProvider` calls
-  `httpBeginBooking` / `httpProcessBookingPayment` when not in mock mode.
+  `GET /api/public/booking/confirmation/:token`; client `AppDataProvider` calls
+  `httpBeginBooking` / `httpProcessBookingPayment`.
 - Admin writes: `PUT /api/admin/*` for guests, properties, rooms, reservations,
   payments, tasks, and settings (Bearer when `ADMIN_AUTH_REQUIRED`).
 - Staff ID document presigned download; production admin JWT defaults;
   Neon Realtime admin queue sync on staff desks.
 
-Still mock-only or partial:
+Still partial:
 
-- Playwright acceptance (98 tests) still seeds mock/localStorage, not HTTP.
 - Formal assistive-technology audit; bulk ops and API-backed list pagination.
 
 Verification (milestone 9):
@@ -93,12 +91,12 @@ Earlier acceptance (unchanged baseline):
 
 ### Business-rule and data findings
 
-- Selectors are centralized in `services/selectors.ts`; the mock API, reducer,
-  and provider keep seed data and simulated state out of presentation.
+- Selectors are centralized in `services/selectors.ts`; the reducer and
+  `AppDataProvider` keep seed data and API-backed state out of presentation.
 - Registration submission, access release, and arrival check-in remain
   distinct. Manual release is gated by `accessEligibility` and staff action;
   static property QR codes only start booking lookup.
-- Payment balance recalculation is centralized in `services/mock/store.ts`.
+- Payment balance recalculation is centralized in `services/app-data/store.ts`.
 - Some status-bucket logic is duplicated in views, and a few decisions (draft
   persistence, step gating, check-out eligibility) still live in guest
   components. These are presentation-adjacent; they must keep their behavior.
@@ -108,7 +106,7 @@ Earlier acceptance (unchanged baseline):
 ### Prototype content to address
 
 - Hardcoded admin identity/role, notification events, and the static nav badge
-  count should be derived from mock state or clearly identified as demo data.
+  count should be derived from app state or clearly identified as demo data.
 - `/booking/...` dead link must go. Demo booking hints are acceptable when
   visibly labeled as prototype links and centralized in seed data.
 
@@ -121,7 +119,7 @@ Earlier acceptance (unchanged baseline):
 - Replaced the hardcoded `9` badge with the property-scoped `needs_attention`
   reservation count from `filterReservations`.
 - Replaced fixed notification events with the three most recent records in
-  mock state; removed the fixed administrator identity and role in favor of
+  app state; removed the fixed administrator identity and role in favor of
   the workspace name from settings and an explicit "Demo workspace" label.
 - Fixed the header action to open `/admin/check-in` instead of the guest
   portal, removed the duplicate wordmark, and added a skip link.
@@ -289,7 +287,7 @@ Committed as nine atomic milestones from `42c0114` through `30f7916`:
 4. **`5da6b95` — `feat(api): add booking verify endpoint and wire guest lookup flows`** —
    `POST /api/guest/bookings/verify`; booking lookup and check-out token load.
 5. **`66e6462` — `feat(api): expose admin snapshot and hydrate client from HTTP`** —
-   `GET /api/snapshot`; provider hydrates from API when not in mock mode.
+   `GET /api/snapshot`; `AppDataProvider` hydrates from the API on load.
 6. **`aa95de0` — `feat(api): persist guest checkout and ID uploads on Neon`** —
    Guest check-out POST; presigned ID upload to `uploads` bucket; optional admin
    JWT on snapshot.

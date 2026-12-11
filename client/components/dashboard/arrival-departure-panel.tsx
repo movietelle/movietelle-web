@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ArrowRight, CalendarDays } from "lucide-react";
 import { ReservationDetailDrawer } from "@/components/check-in/reservation-detail-drawer";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { usePropertyFilter } from "@/components/providers/property-provider";
 import { useToday } from "@/hooks/use-today";
 import { Avatar } from "@/components/ui/avatar";
@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs } from "@/components/ui/tabs";
 
 export function ArrivalDeparturePanel() {
-  const { data } = useMockData();
+  const { data } = useAppData();
   const { selectedPropertyId } = usePropertyFilter();
   const [tab, setTab] = useState("arrivals");
   const [selectedId, setSelectedId] = useState<string | null>(null);

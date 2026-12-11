@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PropertyEditDialog } from "@/components/properties/property-edit-dialog";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,7 +27,7 @@ import { formatCurrency, humanize } from "@/lib/format";
 import { formatDate } from "@/lib/dates";
 
 export function PropertyDetailView({ propertyId }: { propertyId: string }) {
-  const { data, ready } = useMockData();
+  const { data, ready } = useAppData();
   const [editing, setEditing] = useState(false);
 
   if (!ready) {

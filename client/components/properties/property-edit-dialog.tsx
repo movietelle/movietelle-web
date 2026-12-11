@@ -5,7 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Save } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -56,7 +56,7 @@ export function PropertyEditDialog({
   open: boolean;
   onClose: () => void;
 }) {
-  const { upsertProperty } = useMockData();
+  const { upsertProperty } = useAppData();
   const { toast } = useToast();
   const {
     register,

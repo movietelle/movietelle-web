@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { ArrowRight, Building2, MapPin, ShieldCheck } from "lucide-react";
 import { BookingLookupForm } from "@/components/guest/booking-lookup-form";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export function PropertyQrLanding({ propertyId }: { propertyId: string }) {
-  const { data } = useMockData();
+  const { data } = useAppData();
   const property = data.properties.find((item) => item.id === propertyId);
 
   if (!property) {

@@ -7,7 +7,7 @@ import { ArrowRight, CircleAlert } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { movietelleApi } from "@/services/api";
-import { demoTokens } from "@/services/mock/seed";
+import { DEMO_BOOKING_REFERENCE } from "@/lib/demo-bookings";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -27,7 +27,7 @@ export function BookingLookupForm({
   redirectBase?: "/check-in" | "/check-out";
 }) {
   const router = useRouter();
-  const demoReference = demoTokens[0]?.code;
+  const demoReference = DEMO_BOOKING_REFERENCE;
   const isCheckout = redirectBase === "/check-out";
   const {
     register,

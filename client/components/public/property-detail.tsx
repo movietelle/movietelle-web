@@ -15,7 +15,7 @@ import { PublicPageHeading } from "@/components/layout/public/public-page-headin
 import { BookingSearchForm } from "@/components/public/booking-search-form";
 import { PropertyBackdrop } from "@/components/public/property-visual";
 import { RoomTypeCard } from "@/components/public/room-type-card";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,7 +52,7 @@ function Gallery({ property }: { property: Property }) {
 }
 
 export function PublicPropertyDetail({ slug }: { slug: string }) {
-  const { data, ready } = useMockData();
+  const { data, ready } = useAppData();
 
   if (!ready) {
     return <PageSkeleton contentClassName="h-[640px]" />;

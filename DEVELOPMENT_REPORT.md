@@ -26,16 +26,16 @@ The delivered prototype includes:
   destination implemented.
 - A foundation for staff operations through dashboard readiness, check-in and
   check-out desks, tasks, and confirmation records.
-- Realistic Philippine mock data, PHP formatting, and local persistence.
+- Realistic Philippine demo data, PHP formatting, and Neon-backed persistence.
 - One shared shell per audience, a single custom primitive library, and no
   duplicated page chrome or ad-hoc loading/stat/button styling.
 
 The Express workspace now implements a Neon-backed API for guest check-in,
 registration, booking lookup, guest check-out, admin snapshot hydration, staff
 queue actions, and optional JWT-protected admin routes. The Next.js client uses
-HTTP when `NEXT_PUBLIC_API_URL` points at the API (default
-`http://localhost:3001`) or stays on the in-browser mock when set to `mock`.
-Public booking checkout and most admin CRUD remain mock-only.
+HTTP via `NEXT_PUBLIC_API_URL` (default `http://localhost:3001`). Public
+booking checkout, guest flows, staff desks, and admin CRUD persist through the
+Express API.
 
 ## B. Scope and deliverables
 
@@ -78,7 +78,7 @@ only starts a lookup and never grants access.
 The existing npm workspaces monorepo was preserved:
 
 ```text
-client/   Next.js App Router frontend (implemented; HTTP or mock data mode)
+client/   Next.js App Router frontend (API-backed via AppDataProvider)
 server/   Express API, migrations, Neon IaC, optional admin JWT middleware
 ```
 
@@ -99,7 +99,7 @@ components/
     guest/        Shell composition, header, content, footer
     nav-config.ts Shared navigation metadata
     header-search.tsx, page-header.tsx, brand.tsx
-  providers/      Query, toast, today, mock data, property scope
+  providers/      Query, toast, today, app data, property scope
   public/         Booking search, cards, checkout, confirmation
   ui/             Custom primitives (see section L)
   ...             Feature-specific dashboard, guest, and admin views
@@ -109,7 +109,8 @@ services/
   booking/        Availability, pricing, payment boundary, record helpers
   contracts.ts    MovietelleApi contract (guest, staff, snapshot)
   http/           movietelle-api, admin Bearer helper, ID upload helper
-  mock/           Seed data, simulated API, reducer
+  app-data/       Client reducer cache over API snapshot
+  seed/           Baseline dataset exported to server app-snapshot.json
 lib/auth/         Neon Auth (staff sign-in proxy and client)
 types/domain.ts   Canonical domain interfaces
 
@@ -165,13 +166,14 @@ now consumes the CSS custom properties (`--m-primary`, `--m-line`, `--m-muted`,
 `--m-surface`, `--m-shadow-raised`) for strokes, ticks, gradient stops, active
 dots, and tooltip styling.
 
-## F. Domain model and mock data
+## F. Domain model and seed data
 
 `client/types/domain.ts` defines properties, rooms, guests, occupants,
 registrations, reservations, payments, check-in/out records, activities, staff
-tasks, and workspace settings. `client/services/mock/seed.ts` provides the
-Philippine dataset with dynamic arrival/departure dates and fictional tokens,
-emails, IDs, and addresses.
+tasks, and workspace settings. `client/services/seed/data.ts` provides the
+Philippine baseline dataset (exported to `server/seed/data/app-snapshot.json`)
+with dynamic arrival/departure dates and fictional tokens, emails, IDs, and
+addresses.
 
 Shared selectors in `client/services/selectors.ts` provide:
 
@@ -183,19 +185,15 @@ Shared selectors in `client/services/selectors.ts` provide:
 - Guest directory enrichment
 - Payment ledger enrichment
 
-`client/services/mock/api.ts` still implements the full contract locally.
-`client/services/http/movietelle-api.ts` implements the production subset:
-check-in context, registration submit, booking verify, guest check-out, ID upload
-presign, snapshot, and staff desk transitions. `movietelleApi` in
-`services/api.ts` selects mock vs HTTP from `NEXT_PUBLIC_API_URL`.
-`MockDataProvider` hydrates from `GET /api/snapshot` in HTTP mode and delegates
-persisted guest/staff actions to the HTTP client while other admin mutations
-remain reducer-only.
+`client/services/http/movietelle-api.ts` implements the API contract.
+`movietelleApi` in `services/api.ts` re-exports that client.
+`AppDataProvider` hydrates from `GET /api/snapshot` and delegates persisted
+guest, staff, booking, and admin actions to the HTTP layer.
 
 Demo hints are derived from seed data rather than duplicated in views: the
 navigation badge comes from the property-scoped `needs_attention` count, the
-notification feed comes from recent mock activity, and both the global search
-and booking-lookup hints come from `demoTokens[0]`.
+notification feed comes from recent activity, and booking-lookup hints come
+from `client/lib/demo-bookings.ts`.
 
 ## G. Guest workflows
 
@@ -248,9 +246,9 @@ Key flows:
 
 ## I. State, services, and persistence
 
-Mock state is separated from UI in a reducer provider. Persistence keys:
+App state is separated from UI in `AppDataProvider` (reducer + API hydration).
+Client persistence keys:
 
-- `movietelle:prototype-data:v1` — all prototype records
 - `movietelle:selected-property:v1` — global property scope
 - `movietelle:registration-draft:${token}` — per-booking registration draft
 
@@ -274,9 +272,8 @@ Hydration and time reads happen after mount to keep prerendering safe.
 - Registration, identity approval, access release, arrival confirmation, and
   check-out are separate events.
 - Static property QR codes never grant access.
-- In HTTP mode, ID files upload to Neon object storage via presigned URLs;
-  registration stores `documentKey`. Staff download/review APIs are not built yet.
-- In mock mode, identification files remain filename metadata only.
+- ID files upload to Neon object storage via presigned URLs; registration stores
+  `documentKey`. Staff download/review APIs are not built yet.
 - No real payments, smart locks, email, or SMS delivery are connected.
 - `autoReleaseAccess` is persisted in workspace settings but has no consuming
   logic. It is labeled as a saved preference only; the prototype always
@@ -295,7 +292,7 @@ consistent structure.
 Navigation metadata lives in `nav-config.ts`. The previously hardcoded
 check-in badge (`9`) is derived from the property-scoped `needs_attention`
 reservation count, hardcoded notifications are replaced by the three most
-recent records in mock state, and the fixed administrator identity is replaced
+recent activity records, and the fixed administrator identity is replaced
 by the configured workspace name plus an explicit "Demo workspace" label. The
 header queue action now opens `/admin/check-in` rather than the guest portal,
 and a skip link was added for keyboard users.
@@ -511,8 +508,6 @@ browser before a source change was made.
 
 Current limitations:
 
-- Public booking and most admin writes still use mock state; HTTP covers guest
-  check-in/out and staff queue transitions only.
 - Auth is staff-only and opt-in; no RBAC beyond “valid Neon Auth JWT”.
 - Staff cannot fetch uploaded ID documents yet; realtime is smoke-tested only.
 - No real payment processing, smart locks, or notifications.
@@ -520,21 +515,19 @@ Current limitations:
 - Bulk operations are not implemented; list pagination is client-side only.
 - Reservation date and room reassignment editing is not yet available.
 - Staff task assignment beyond dashboard visibility is not implemented.
-- Prototype state is local to one browser via `localStorage`.
+- Registration drafts and property scope persist in `localStorage`; authoritative
+  records live in Postgres via the API.
 - Automated production acceptance coverage exists (section N), but there is no
   formal assistive-technology audit or screenshot visual review.
 
 Recommended next steps:
 
-1. Persist remaining admin mutations (properties, rooms, payments, tasks, settings)
-   and public booking checkout through the API.
-2. Staff ID document review (`GET` presigned download) with auth enforced.
-3. Turn on `ADMIN_AUTH_REQUIRED` in deployed environments; add trusted domains
+1. Staff ID document review (`GET` presigned download) with auth enforced.
+2. Turn on `ADMIN_AUTH_REQUIRED` in deployed environments; add trusted domains
    and custom SMTP per Neon production checklist.
-4. Wire `@neon/realtime` for live admin queues once write paths are server-owned.
-5. Expand Playwright or integration tests for HTTP mode guest/staff persistence.
-6. Run a formal accessibility audit with assistive technology.
-7. Move pagination behind the API, and add bulk actions and editable booking dates/room assignment.
+3. Expand Neon Realtime usage beyond admin queue sync where live updates help.
+4. Run a formal accessibility audit with assistive technology.
+5. Move pagination behind the API, and add bulk actions and editable booking dates/room assignment.
 
 ## P. Handoff and commit history
 
@@ -616,7 +609,7 @@ accent colour. No real photography was added, as requested.
 
 ### Q.2 Domain and state model
 
-The mock domain now distinguishes:
+The booking domain distinguishes:
 
 - `RoomType`: sellable room configuration, capacity, base rate, amenities, and
   descriptive metadata.
@@ -720,7 +713,7 @@ Postgres tables: `guests`, `properties`, `rooms`, `reservations`, `registrations
 tokens documented in `server/.env.example`.
 
 The client wires the registration wizard, booking lookup, check-out flow, and
-ID upload path through `httpMovietelleApi` when not in mock mode.
+ID upload path through `httpMovietelleApi`.
 
 ### R.3 Admin read model and staff writes (`66e6462`, `abdd6e3`)
 
@@ -729,7 +722,7 @@ ID upload path through `httpMovietelleApi` when not in mock mode.
 - `POST /api/staff/reservations/:id/{under-review,approve,confirm-arrival,checkout}`
   mirrors the check-in desk lifecycle with 409 guards matching the UI.
 
-`MockDataProvider` hydrates from the snapshot API on mount and calls staff
+`AppDataProvider` hydrates from the snapshot API on mount and calls staff
 endpoints before updating local activities and check-in/out records.
 
 ### R.4 Neon Auth (`9def40b`, `30f7916`)
@@ -753,6 +746,5 @@ server `ADMIN_AUTH_REQUIRED=true`.
 - Manual HTTP checks confirmed registration persistence, booking verify, guest
   checkout, staff queue transitions, and JWT-gated snapshot when auth is required.
 
-Acceptance tests in `tests/acceptance/` still target mock/local persistence by
-default; re-run or extend them for HTTP mode if regressions on Neon-backed
-flows are required in CI.
+Acceptance tests in `tests/acceptance/` start the API and client
+(`playwright.acceptance.config.ts`) and assert via `GET /api/snapshot`.

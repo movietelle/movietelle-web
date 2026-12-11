@@ -17,7 +17,7 @@ import { OccupancyChart } from "@/components/dashboard/occupancy-chart";
 import { StaffOperations } from "@/components/dashboard/staff-operations";
 import { OperationsQueue } from "@/components/check-in/operations-queue";
 import { PageHeader } from "@/components/layout/page-header";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { usePropertyFilter } from "@/components/providers/property-provider";
 import { useToday } from "@/hooks/use-today";
 import { buttonStyles } from "@/components/ui/button";
@@ -29,7 +29,7 @@ import { formatDate } from "@/lib/dates";
 import { isOccupiedOn } from "@/services/selectors";
 
 export function DashboardView() {
-  const { data } = useMockData();
+  const { data } = useAppData();
   const { selectedPropertyId } = usePropertyFilter();
   const todayValue = useToday();
   const today = todayValue || "2000-01-01";

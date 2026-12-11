@@ -24,7 +24,7 @@ import { PublicContainer } from "@/components/layout/public/public-container";
 import { PublicPageHeading } from "@/components/layout/public/public-page-heading";
 import { RoomTypeVisual } from "@/components/public/room-type-card";
 import { PricingSummary } from "@/components/public/pricing-summary";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
@@ -86,7 +86,7 @@ export function CheckoutView({ roomTypeId }: { roomTypeId: string }) {
     beginBookingCheckout,
     processBookingPayment,
     releaseBookingHold,
-  } = useMockData();
+  } = useAppData();
   const [createdAttemptId, setCreatedAttemptId] = useState<string | null>(null);
   const [dismissedAttemptId, setDismissedAttemptId] = useState<string | null>(
     null,
@@ -573,7 +573,7 @@ export function CheckoutView({ roomTypeId }: { roomTypeId: string }) {
                       htmlFor="checkout-method"
                       required
                       error={form.formState.errors.method?.message}
-                      hint="Mock payment methods only. No card details are collected."
+                      hint="Simulated payment methods only. No card details are collected."
                     >
                       <Select
                         id="checkout-method"

@@ -31,7 +31,7 @@ import {
 import { StaySummary } from "@/components/guest/stay-summary";
 import { Stepper } from "@/components/guest/stepper";
 import { SubmissionConfirmation } from "@/components/guest/submission-confirmation";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonStyles } from "@/components/ui/button";
@@ -43,8 +43,6 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { movietelleApi } from "@/services/api";
 import { uploadRegistrationIdDocument } from "@/services/http/id-document-upload";
-
-const USE_MOCK_API = process.env.NEXT_PUBLIC_API_URL === "mock";
 
 const idTypes = [
   "Philippine ID",
@@ -125,7 +123,7 @@ function ReviewRow({
 }
 
 export function RegistrationWizard({ token }: { token: string }) {
-  const { data, ready, submitGuestRegistration } = useMockData();
+  const { data, ready, submitGuestRegistration } = useAppData();
   const normalizedToken = token.trim().toLowerCase();
   const contextQuery = useQuery({
     queryKey: ["check-in-context", normalizedToken],
@@ -268,7 +266,7 @@ export function RegistrationWizard({ token }: { token: string }) {
     }
     const identification = { ...formValues.identification };
     let documentKey = existingRegistration?.identification.documentKey ?? null;
-    if (idFile && !USE_MOCK_API) {
+    if (idFile) {
       const uploaded = await uploadRegistrationIdDocument(
         normalizedToken,
         idFile,
@@ -674,9 +672,9 @@ export function RegistrationWizard({ token }: { token: string }) {
                   Only assigned staff can review this document, and only to
                   verify your registration. It is never shared with other
                   guests.
-                  {USE_MOCK_API
-                    ? " In mock mode the filename is stored locally in your browser — no file is uploaded."
-                    : " Your ID is uploaded securely for staff review when you submit."}
+                  {
+                    " Your ID is uploaded securely for staff review when you submit."
+                  }
                 </Alert>
               </div>
             ) : null}

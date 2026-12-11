@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Bell, Menu } from "lucide-react";
 import { adminNavSections } from "@/components/layout/nav-config";
 import { HeaderSearch } from "@/components/layout/header-search";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { StaffAuthActions } from "@/components/auth/staff-auth-actions";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu } from "@/components/ui/dropdown";
@@ -27,7 +27,7 @@ function Breadcrumb() {
 
 function Notifications() {
   const router = useRouter();
-  const { data } = useMockData();
+  const { data } = useAppData();
   const recent = data.activities.slice(0, 3);
 
   return (

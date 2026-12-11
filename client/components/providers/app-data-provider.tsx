@@ -1,0 +1,570 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useState,
+} from "react";
+import type {
+  Activity,
+  AppData,
+  BookingAttempt,
+  BookingHold,
+  Guest,
+  Payment,
+  PaymentTransaction,
+  Property,
+  Registration,
+  Room,
+  StaffTask,
+} from "@/types/domain";
+import { useToday } from "@/hooks/use-today";
+import { movietelleApi } from "@/services/api";
+import { emptyAppData } from "@/services/app-data/defaults";
+import { applyAction, type DataAction } from "@/services/app-data/store";
+import { accessEligibility } from "@/services/selectors";
+import type {
+  BeginBookingInput,
+  BeginBookingResult,
+  ProcessPaymentResult,
+} from "@/services/booking/checkout-types";
+import {
+  httpBeginBooking,
+  httpProcessBookingPayment,
+  httpReleaseBookingHold,
+} from "@/services/http/public-booking-api";
+import {
+  httpPatchReservation,
+  httpUpdatePayment,
+  httpUpdateSettings,
+  httpUpdateTask,
+  httpUpsertGuest,
+  httpUpsertProperty,
+  httpUpsertRoom,
+} from "@/services/http/admin-resources-api";
+import type { SimulatedPaymentOutcome } from "@/services/booking/payment";
+import { bookingId } from "@/services/booking/records";
+
+export type {
+  BeginBookingInput,
+  BeginBookingResult,
+  ProcessPaymentResult,
+} from "@/services/booking/checkout-types";
+
+interface AppDataContextValue {
+  data: AppData;
+  ready: boolean;
+  dispatch: React.Dispatch<DataAction>;
+  submitGuestRegistration: (registration: Registration) => Promise<void>;
+  submitGuestCheckout: (input: {
+    token: string;
+    notes: string;
+    inventoryConfirmed: boolean;
+  }) => Promise<void>;
+  markUnderReview: (reservationId: string) => Promise<void>;
+  approveRegistration: (reservationId: string) => Promise<void>;
+  confirmArrival: (reservationId: string) => Promise<void>;
+  completeCheckout: (reservationId: string) => Promise<void>;
+  cancelReservation: (reservationId: string) => Promise<void>;
+  updateGuest: (guest: Guest) => Promise<void>;
+  upsertProperty: (property: Property) => Promise<void>;
+  upsertRoom: (room: Room) => Promise<void>;
+  updatePayment: (id: string, patch: Partial<Payment>) => Promise<void>;
+  updateTask: (id: string, patch: Partial<StaffTask>) => Promise<void>;
+  updateSettings: (patch: Partial<AppData["settings"]>) => Promise<void>;
+  addActivity: (activity: Activity) => void;
+  beginBookingCheckout: (
+    input: BeginBookingInput,
+  ) => Promise<BeginBookingResult>;
+  processBookingPayment: (
+    attemptId: string,
+    outcome: SimulatedPaymentOutcome,
+  ) => Promise<ProcessPaymentResult>;
+  releaseBookingHold: (holdId: string) => void;
+  refreshSnapshotFromApi: () => Promise<void>;
+}
+
+const AppDataContext = createContext<AppDataContextValue | null>(null);
+
+function now(): string {
+  return new Date().toISOString();
+}
+
+function normalizeSnapshotData(parsed: AppData): AppData {
+  const defaults = emptyAppData();
+  return {
+    ...defaults,
+    ...parsed,
+    reservations: parsed.reservations.map((reservation) => ({
+      ...reservation,
+      confirmationToken: reservation.confirmationToken ?? null,
+      pricingSnapshot: reservation.pricingSnapshot ?? null,
+      paymentSnapshot: reservation.paymentSnapshot ?? null,
+      specialRequests: reservation.specialRequests ?? "",
+      additionalGuests: reservation.additionalGuests ?? [],
+    })),
+    bookingHolds: parsed.bookingHolds ?? defaults.bookingHolds,
+    roomBlocks: parsed.roomBlocks ?? defaults.roomBlocks,
+    bookingAttempts: parsed.bookingAttempts ?? defaults.bookingAttempts,
+    paymentTransactions:
+      parsed.paymentTransactions ?? defaults.paymentTransactions,
+    roomTypes:
+      Array.isArray(parsed.roomTypes) && parsed.roomTypes.length
+        ? parsed.roomTypes
+        : defaults.roomTypes,
+    settings: { ...defaults.settings, ...parsed.settings },
+  };
+}
+
+function activity(
+  type: Activity["type"],
+  title: string,
+  description: string,
+  reservationId?: string,
+): Activity {
+  return {
+    id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    title,
+    description,
+    type,
+    at: now(),
+    reservationId,
+  };
+}
+
+export function AppDataProvider({ children }: { children: React.ReactNode }) {
+  const [data, dispatch] = useReducer(applyAction, undefined, emptyAppData);
+  const [ready, setReady] = useState(false);
+  const today = useToday();
+
+  const refreshSnapshotFromApi = useCallback(async () => {
+    const snapshot = await movietelleApi.getSnapshot();
+    dispatch({ type: "hydrate", data: normalizeSnapshotData(snapshot) });
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const init = async () => {
+      try {
+        const snapshot = await movietelleApi.getSnapshot();
+        if (!cancelled) {
+          dispatch({ type: "hydrate", data: normalizeSnapshotData(snapshot) });
+        }
+      } catch {
+        // Workspace stays empty until the API is reachable.
+      }
+      if (!cancelled) {
+        setReady(true);
+      }
+    };
+
+    const timer = window.setTimeout(() => {
+      void init();
+    }, 0);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    const expire = () =>
+      dispatch({ type: "booking/expire", now: new Date().toISOString() });
+    expire();
+    const timer = window.setInterval(expire, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const submitGuestRegistration = useCallback(
+    async (registration: Registration) => {
+      const confirmed = await movietelleApi.submitRegistration({
+        token: registration.token,
+        registration,
+      });
+      dispatch({
+        type: "registration/submit",
+        registration: confirmed,
+        activity: activity(
+          "registration",
+          "Registration submitted",
+          `${confirmed.primaryGuest.fullName} completed the guest form.`,
+          confirmed.reservationId,
+        ),
+      });
+    },
+    [],
+  );
+
+  const submitGuestCheckout = useCallback(
+    async (input: {
+      token: string;
+      notes: string;
+      inventoryConfirmed: boolean;
+    }) => {
+      const result = await movietelleApi.completeCheckout(input);
+      dispatch({
+        type: "reservation/update",
+        id: result.reservation.id,
+        patch: {
+          operationalStatus: result.reservation.operationalStatus,
+          lifecycleStatus: result.reservation.lifecycleStatus,
+          checkedOutAt: result.reservation.checkedOutAt,
+        },
+        activity: activity(
+          "checkout",
+          "Check-out completed",
+          "Departure confirmed and the room was returned to housekeeping.",
+          result.reservation.id,
+        ),
+      });
+      dispatch({ type: "checkout/add", record: result.checkOut });
+    },
+    [],
+  );
+
+  const markUnderReview = useCallback(async (reservationId: string) => {
+    const result =
+      await movietelleApi.markReservationUnderReview(reservationId);
+    dispatch({
+      type: "reservation/update",
+      id: reservationId,
+      patch: {
+        registrationStatus: result.reservation.registrationStatus,
+        operationalStatus: result.reservation.operationalStatus,
+      },
+      activity: activity(
+        "registration",
+        "Registration under review",
+        "A staff member opened a registration for review.",
+        reservationId,
+      ),
+    });
+    if (result.registration) {
+      dispatch({
+        type: "registration/review",
+        id: result.registration.id,
+        status: "under_review",
+        reviewNote: "Pending staff verification.",
+      });
+    } else {
+      dispatch({
+        type: "registration/review",
+        id: `reg-${reservationId}`,
+        status: "under_review",
+        reviewNote: "Pending staff verification.",
+      });
+    }
+  }, []);
+
+  const approveRegistration = useCallback(
+    async (reservationId: string) => {
+      const reservation = data.reservations.find(
+        (item) => item.id === reservationId,
+      );
+      if (!reservation || reservation.registrationStatus !== "under_review") {
+        return;
+      }
+      const eligibility = accessEligibility(
+        data,
+        { ...reservation, registrationStatus: "approved" },
+        today || reservation.checkIn,
+      );
+      if (!eligibility.allowed) {
+        return;
+      }
+      const result = await movietelleApi.approveReservation(reservationId);
+      dispatch({
+        type: "registration/review",
+        id: result.registration?.id ?? `reg-${reservationId}`,
+        status: "approved",
+        reviewNote: null,
+      });
+      dispatch({
+        type: "reservation/update",
+        id: reservationId,
+        patch: {
+          registrationStatus: result.reservation.registrationStatus,
+          operationalStatus: result.reservation.operationalStatus,
+          accessReleasedAt: result.reservation.accessReleasedAt,
+        },
+        activity: activity(
+          "arrival",
+          "Access instructions released",
+          "Registration approved and manual access details unlocked.",
+          reservationId,
+        ),
+      });
+    },
+    [data, today],
+  );
+
+  const confirmArrival = useCallback(async (reservationId: string) => {
+    const result = await movietelleApi.confirmReservationArrival(reservationId);
+    dispatch({
+      type: "reservation/update",
+      id: reservationId,
+      patch: {
+        operationalStatus: result.reservation.operationalStatus,
+        lifecycleStatus: result.reservation.lifecycleStatus,
+        arrivalConfirmedAt: result.reservation.arrivalConfirmedAt,
+        checkedInAt: result.reservation.checkedInAt,
+      },
+      activity: activity(
+        "arrival",
+        "Arrival confirmed",
+        "Guest checked in and room access is active.",
+        reservationId,
+      ),
+    });
+    if (result.checkIn) {
+      dispatch({ type: "checkin/add", record: result.checkIn });
+    }
+  }, []);
+
+  const completeCheckout = useCallback(async (reservationId: string) => {
+    const result = await movietelleApi.completeStaffCheckout(reservationId);
+    dispatch({
+      type: "reservation/update",
+      id: reservationId,
+      patch: {
+        operationalStatus: result.reservation.operationalStatus,
+        lifecycleStatus: result.reservation.lifecycleStatus,
+        checkedOutAt: result.reservation.checkedOutAt,
+      },
+      activity: activity(
+        "checkout",
+        "Check-out completed",
+        "Departure confirmed and the room was returned to housekeeping.",
+        reservationId,
+      ),
+    });
+    if (result.checkOut) {
+      dispatch({ type: "checkout/add", record: result.checkOut });
+    }
+  }, []);
+
+  const cancelReservation = useCallback(async (reservationId: string) => {
+    const patch = {
+      operationalStatus: "cancelled" as const,
+      bookingStatus: "cancelled" as const,
+      lifecycleStatus: "CANCELLED" as const,
+      accessReleasedAt: null,
+    };
+    await httpPatchReservation(reservationId, patch);
+    dispatch({
+      type: "reservation/update",
+      id: reservationId,
+      patch,
+      activity: activity(
+        "registration",
+        "Reservation cancelled",
+        "The booking was cancelled by staff.",
+        reservationId,
+      ),
+    });
+  }, []);
+
+  const beginBookingCheckout = useCallback(
+    async (input: BeginBookingInput): Promise<BeginBookingResult> => {
+      const result = await httpBeginBooking(input);
+      if (!result.ok) {
+        return result;
+      }
+      dispatch({ type: "booking/hold/add", hold: result.hold });
+      dispatch({ type: "booking/attempt/add", attempt: result.attempt });
+      return result;
+    },
+    [],
+  );
+
+  const processBookingPayment = useCallback(
+    async (
+      attemptId: string,
+      outcome: SimulatedPaymentOutcome,
+    ): Promise<ProcessPaymentResult> => {
+      const result = await httpProcessBookingPayment(attemptId, outcome);
+      if (result.ok && result.confirm) {
+        dispatch({
+          type: "booking/confirm",
+          now: result.confirm.now,
+          attemptId: result.confirm.attemptId,
+          holdId: result.confirm.holdId,
+          guest: result.confirm.guest,
+          reservation: result.confirm.reservation,
+          payment: result.confirm.payment,
+          transaction: result.confirm.transaction,
+          activity: activity(
+            "payment",
+            "Direct booking confirmed",
+            `${result.confirm.guest.fullName} booked ${result.confirm.reservation.code} · ${result.confirm.reservation.checkIn} to ${result.confirm.reservation.checkOut}.`,
+            result.confirm.reservation.id,
+          ),
+        });
+        return {
+          ok: true,
+          reservation: result.reservation,
+          confirmationToken: result.confirmationToken,
+        };
+      }
+      if (!result.ok) {
+        const failed = result as {
+          ok: false;
+          message: string;
+          attempt?: BookingAttempt;
+          hold?: BookingHold;
+          transaction?: PaymentTransaction;
+        };
+        if (failed.transaction) {
+          dispatch({
+            type: "booking/transaction/add",
+            transaction: failed.transaction,
+          });
+        }
+        if (failed.attempt) {
+          dispatch({
+            type: "booking/attempt/update",
+            id: failed.attempt.id,
+            patch: {
+              status: failed.attempt.status,
+              paymentState: failed.attempt.paymentState,
+              updatedAt: failed.attempt.updatedAt,
+            },
+          });
+        }
+        if (failed.hold) {
+          dispatch({
+            type: "booking/hold/status",
+            id: failed.hold.id,
+            status: failed.hold.status as BookingHold["status"],
+          });
+        }
+        return { ok: false, message: failed.message };
+      }
+      return { ok: false, message: "Invalid payment response." };
+    },
+    [],
+  );
+
+  const releaseBookingHold = useCallback(async (holdId: string) => {
+    await httpReleaseBookingHold(holdId);
+    dispatch({ type: "booking/hold/status", id: holdId, status: "released" });
+  }, []);
+
+  const updatePayment = useCallback(
+    async (id: string, patch: Partial<Payment>) => {
+      const payment = data.payments.find((item) => item.id === id);
+      const previousRefund = payment?.refundedAmount ?? 0;
+      const saved = await httpUpdatePayment(id, patch);
+      dispatch({ type: "payment/update", id, patch: saved.payment });
+      if (saved.reservation) {
+        dispatch({
+          type: "reservation/update",
+          id: saved.reservation.id,
+          patch: {
+            paymentStatus: saved.reservation.paymentStatus,
+            balance: saved.reservation.balance,
+          },
+        });
+      }
+      const nextRefund = patch.refundedAmount ?? previousRefund;
+      if (!payment || nextRefund <= previousRefund) {
+        return;
+      }
+      const refunded = nextRefund - previousRefund;
+      dispatch({
+        type: "booking/transaction/add",
+        transaction: {
+          id: bookingId("txn"),
+          attemptId: null,
+          reservationId: payment.reservationId,
+          kind: "refund",
+          state:
+            nextRefund >= (patch.amount ?? payment.amount)
+              ? "REFUNDED"
+              : "PARTIALLY_REFUNDED",
+          amount: refunded,
+          method: patch.method ?? payment.method,
+          reference: `RF-${payment.reference.slice(-8).toUpperCase()}`,
+          createdAt: new Date().toISOString(),
+          note: "Refund recorded from the staff workspace.",
+        },
+      });
+    },
+    [data.payments],
+  );
+
+  const value = useMemo<AppDataContextValue>(
+    () => ({
+      data,
+      ready,
+      dispatch,
+      submitGuestRegistration,
+      submitGuestCheckout,
+      markUnderReview,
+      approveRegistration,
+      confirmArrival,
+      completeCheckout,
+      cancelReservation,
+      updateGuest: async (guest) => {
+        await httpUpsertGuest(guest);
+        dispatch({ type: "guest/upsert", guest });
+      },
+      upsertProperty: async (property) => {
+        await httpUpsertProperty(property);
+        dispatch({ type: "property/upsert", property });
+      },
+      upsertRoom: async (room) => {
+        await httpUpsertRoom(room);
+        dispatch({ type: "room/upsert", room });
+      },
+      updatePayment,
+      updateTask: async (id, patch) => {
+        await httpUpdateTask(id, patch);
+        dispatch({ type: "task/update", id, patch });
+      },
+      updateSettings: async (patch) => {
+        await httpUpdateSettings(patch);
+        dispatch({ type: "settings/update", patch });
+      },
+      addActivity: (item) => dispatch({ type: "activity/add", activity: item }),
+      beginBookingCheckout,
+      processBookingPayment,
+      releaseBookingHold,
+      refreshSnapshotFromApi,
+    }),
+    [
+      data,
+      ready,
+      refreshSnapshotFromApi,
+      submitGuestRegistration,
+      submitGuestCheckout,
+      markUnderReview,
+      approveRegistration,
+      confirmArrival,
+      completeCheckout,
+      cancelReservation,
+      beginBookingCheckout,
+      processBookingPayment,
+      releaseBookingHold,
+      updatePayment,
+    ],
+  );
+
+  return (
+    <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>
+  );
+}
+
+export function useAppData(): AppDataContextValue {
+  const context = useContext(AppDataContext);
+  if (!context) {
+    throw new Error("useAppData must be used inside AppDataProvider");
+  }
+  return context;
+}

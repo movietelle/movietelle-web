@@ -13,7 +13,7 @@ import {
   Search,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { usePropertyFilter } from "@/components/providers/property-provider";
 import { useToday } from "@/hooks/use-today";
 import { usePagination } from "@/hooks/use-pagination";
@@ -62,7 +62,7 @@ function DetailLine({
 }
 
 export function CheckOutView() {
-  const { data, ready, completeCheckout } = useMockData();
+  const { data, ready, completeCheckout } = useAppData();
   const { selectedPropertyId } = usePropertyFilter();
   const todayValue = useToday();
   const { toast } = useToast();

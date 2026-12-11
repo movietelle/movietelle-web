@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { adminNavSections } from "@/components/layout/nav-config";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { usePropertyFilter } from "@/components/providers/property-provider";
 import { cn } from "@/lib/cn";
 import { filterReservations } from "@/services/selectors";
 
 export function AdminNavigation({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
-  const { data } = useMockData();
+  const { data } = useAppData();
   const { selectedPropertyId } = usePropertyFilter();
   const pendingCount = filterReservations(data, {
     status: "needs_attention",

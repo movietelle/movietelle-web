@@ -10,7 +10,7 @@ const bundlePath = path.join(serverRoot, "dist/seed-bundle.mjs");
 const outPath = path.join(serverRoot, "seed/data/app-snapshot.json");
 
 await esbuild.build({
-  entryPoints: [path.join(clientRoot, "services/mock/seed.ts")],
+  entryPoints: [path.join(clientRoot, "services/seed/data.ts")],
   bundle: true,
   platform: "node",
   format: "esm",

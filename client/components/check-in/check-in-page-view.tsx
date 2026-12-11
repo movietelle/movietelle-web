@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { OperationsQueue } from "@/components/check-in/operations-queue";
 import { PageHeader } from "@/components/layout/page-header";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { usePropertyFilter } from "@/components/providers/property-provider";
 import { buttonStyles } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,7 +19,7 @@ import { PageSkeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 
 export function CheckInPageView() {
-  const { data, ready } = useMockData();
+  const { data, ready } = useAppData();
   const { selectedPropertyId } = usePropertyFilter();
 
   const scoped = data.reservations.filter(

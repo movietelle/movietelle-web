@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { PricingSummary } from "@/components/public/pricing-summary";
 import { PublicContainer } from "@/components/layout/public/public-container";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,8 +39,6 @@ import type {
   Reservation,
   Room,
 } from "@/types/domain";
-
-const USE_MOCK_API = process.env.NEXT_PUBLIC_API_URL === "mock";
 
 type ConfirmationDetails = {
   reservation: Reservation;
@@ -126,7 +124,7 @@ function HttpBookingConfirmation({ token }: { token: string }) {
 }
 
 export function BookingConfirmation({ token }: { token: string }) {
-  const { data, ready } = useMockData();
+  const { data, ready } = useAppData();
   if (!ready) {
     return <ConfirmationLoading />;
   }
@@ -161,14 +159,11 @@ export function BookingConfirmation({ token }: { token: string }) {
     );
   }
 
-  if (USE_MOCK_API) {
-    return <ConfirmationNotFound />;
-  }
   return <HttpBookingConfirmation token={token} />;
 }
 
 function ConfirmationContent({ details }: { details: ConfirmationDetails }) {
-  const { data } = useMockData();
+  const { data } = useAppData();
   const { reservation, guest, property, room, payment, cancellationPolicy } =
     details;
   const pricing = reservation.pricingSnapshot;

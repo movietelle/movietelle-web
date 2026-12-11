@@ -17,7 +17,7 @@ import {
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { PageHeader } from "@/components/layout/page-header";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { usePropertyFilter } from "@/components/providers/property-provider";
 import { usePagination } from "@/hooks/use-pagination";
 import { Avatar } from "@/components/ui/avatar";
@@ -78,7 +78,7 @@ function GuestProfileDrawer({
   entry: GuestDirectoryEntry;
   onClose: () => void;
 }) {
-  const { data, updateGuest } = useMockData();
+  const { data, updateGuest } = useAppData();
   const { toast } = useToast();
   const {
     register,
@@ -395,7 +395,7 @@ function GuestProfileDrawer({
 }
 
 export function GuestsView({ initialGuestId }: { initialGuestId?: string }) {
-  const { data, ready } = useMockData();
+  const { data, ready } = useAppData();
   const { selectedPropertyId } = usePropertyFilter();
   const [query, setQuery] = useState("");
   const [idStatus, setIdStatus] = useState("all");

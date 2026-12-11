@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarDays, Search, Users } from "lucide-react";
-import { useMockData } from "@/components/providers/mock-data-provider";
+import { useAppData } from "@/components/providers/app-data-provider";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
@@ -42,7 +42,7 @@ export function BookingSearchForm({
 }) {
   const router = useRouter();
   const today = useToday();
-  const { data } = useMockData();
+  const { data } = useAppData();
   const [values, setValues] = useState<BookingSearchValues>({
     property: initial?.property ?? "",
     checkIn: initial?.checkIn ?? "",
