@@ -145,9 +145,18 @@ test.describe("administrator workspace", () => {
     });
 
     await expect(
-      page.getByRole("button", { name: "Approve & release" }),
+      page.getByRole("button", { name: "Approve identification" }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Approve & release" }).click();
+    await page.getByRole("button", { name: "Approve identification" }).click();
+    await expectReservationState(page, "MTL-48291", {
+      registrationStatus: "approved",
+      operationalStatus: "under_review",
+    });
+
+    await expect(
+      page.getByRole("button", { name: "Release access" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Release access" }).click();
     await expectReservationState(page, "MTL-48291", {
       registrationStatus: "approved",
       operationalStatus: "ready_for_arrival",
@@ -173,6 +182,31 @@ test.describe("administrator workspace", () => {
     await expect(page.getByText("Unlocked")).toBeVisible();
   });
 
+  test("staff can return a registration with a note for the guest", async ({
+    page,
+  }) => {
+    await page.goto("/admin/check-in");
+    await inspect(page, "MTL-48299");
+    await page.getByRole("button", { name: "Mark under review" }).click();
+    await page.getByRole("button", { name: "Request changes" }).click();
+    await page
+      .getByLabel("Note for the guest")
+      .fill("Please upload a clearer photo of your government ID.");
+    await page.getByRole("button", { name: "Send to guest" }).click();
+    await expectReservationState(page, "MTL-48299", {
+      registrationStatus: "in_progress",
+      operationalStatus: "in_progress",
+    });
+
+    await page.goto("/check-in/mv-91b7e4c26a05");
+    await expect(
+      page.getByText("Staff requested changes.", { exact: false }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Please upload a clearer photo", { exact: false }),
+    ).toBeVisible();
+  });
+
   test("staff approval shows property release conditions and stays manual", async ({
     page,
   }) => {
@@ -181,9 +215,11 @@ test.describe("administrator workspace", () => {
     await expect(
       page.getByText(/Access releases 24 hours before arrival/),
     ).toBeVisible();
-    const approve = page.getByRole("button", { name: "Approve & release" });
-    await expect(approve).toBeVisible();
-    await expect(approve).toBeDisabled();
+    await page.getByRole("button", { name: "Mark under review" }).click();
+    await page.getByRole("button", { name: "Approve identification" }).click();
+    const release = page.getByRole("button", { name: "Release access" });
+    await expect(release).toBeVisible();
+    await expect(release).toBeDisabled();
     const before = await reservationByCode(page, "MTL-48305");
     expect(before.accessReleasedAt).toBeFalsy();
   });
@@ -263,7 +299,7 @@ test.describe("administrator workspace", () => {
     await page.goto("/admin/check-in");
     await inspect(page, "MTL-48305");
     await expect(
-      page.getByRole("button", { name: "Approve & release" }),
+      page.getByRole("button", { name: "Mark under review" }),
     ).toBeVisible();
     expect(
       (await reservationByCode(page, "MTL-48305")).accessReleasedAt,

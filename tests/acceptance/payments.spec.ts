@@ -102,12 +102,14 @@ test.describe("payments ledger", () => {
     const row = page.getByRole("row", { name: /MTL-48305/ });
     await row.getByRole("button", { name: "Inspect" }).click();
     await expect(page.getByText(/Payment must be cleared/)).toBeVisible();
+    const markReview = page.getByRole("button", { name: "Mark under review" });
+    if (await markReview.isVisible()) {
+      await markReview.click();
+    }
+    await page.getByRole("button", { name: "Approve identification" }).click();
     await expect(
-      page
-        .getByRole("button", { name: "Approve & release" })
-        .isEnabled()
-        .then((v) => !v),
-    ).resolves.toBe(true);
+      page.getByRole("button", { name: "Release access" }),
+    ).toBeDisabled();
   });
 
   test("edit dialog rejects invalid amounts and persists valid changes", async ({

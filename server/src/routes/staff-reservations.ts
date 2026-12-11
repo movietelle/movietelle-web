@@ -7,6 +7,10 @@ import {
   loadStaffReservation,
   type StaffReservationRow,
 } from "../staff/reservation-query.js";
+import {
+  evaluateAccessEligibility,
+  loadPropertyPayload,
+} from "../staff/access-eligibility.js";
 import { createRegistrationDownloadUrl } from "../storage.js";
 import { isReservationExpired } from "./booking-errors.js";
 
@@ -152,26 +156,26 @@ staffReservationsRouter.post(
           .json(staffError("Only registrations under review can be approved."));
       }
 
-      const releasedAt = new Date().toISOString();
+      const approvedAt = new Date().toISOString();
       const reservation = {
         ...row.reservation_payload,
         registrationStatus: "approved",
-        operationalStatus: "ready_for_arrival",
-        accessReleasedAt: releasedAt,
+        operationalStatus: "under_review",
       };
       const registration = row.registration_payload
         ? {
             ...row.registration_payload,
             status: "approved",
             reviewNote: null,
-            updatedAt: releasedAt,
+            identityReviewedAt: approvedAt,
+            updatedAt: approvedAt,
           }
         : null;
 
       await saveReservationAndRegistration({
         row,
         reservation,
-        operationalStatus: "ready_for_arrival",
+        operationalStatus: "under_review",
         registration,
         registrationStatus: "approved",
       });
@@ -184,7 +188,165 @@ staffReservationsRouter.post(
       console.error("staff approve failed", error);
       return res
         .status(500)
-        .json(staffError("Unable to approve this registration right now."));
+        .json(staffError("Unable to approve identification right now."));
+    }
+  }),
+);
+
+staffReservationsRouter.post(
+  "/reservations/:id/release-access",
+  asyncRoute(async (req, res) => {
+    const reservationId = String(req.params.id ?? "");
+    try {
+      const row = await loadStaffReservation(reservationId);
+      if (!row) {
+        return res.status(404).json(staffError("Reservation not found."));
+      }
+      if (isReservationExpired(row.booking_status, row.operational_status)) {
+        return res
+          .status(410)
+          .json(staffError("This reservation has expired."));
+      }
+      if (registrationStatus(row) !== "approved") {
+        return res
+          .status(409)
+          .json(
+            staffError(
+              "Identification must be approved before access can be released.",
+            ),
+          );
+      }
+      if (row.operational_status !== "under_review") {
+        return res
+          .status(409)
+          .json(
+            staffError(
+              "Access can only be released for registrations awaiting release.",
+            ),
+          );
+      }
+
+      const propertyId = String(row.reservation_payload.propertyId ?? "");
+      const propertyPayload = propertyId
+        ? await loadPropertyPayload(propertyId)
+        : null;
+      if (!propertyPayload) {
+        return res
+          .status(500)
+          .json(staffError("Property details are unavailable."));
+      }
+
+      const eligibility = evaluateAccessEligibility({
+        propertyPayload,
+        reservationPayload: {
+          ...row.reservation_payload,
+          registrationStatus: "approved",
+        },
+      });
+      if (!eligibility.allowed) {
+        return res
+          .status(409)
+          .json(
+            staffError(
+              eligibility.reasons.join(" ") || "Access cannot be released yet.",
+            ),
+          );
+      }
+
+      const releasedAt = new Date().toISOString();
+      const reservation = {
+        ...row.reservation_payload,
+        registrationStatus: "approved",
+        operationalStatus: "ready_for_arrival",
+        accessReleasedAt: releasedAt,
+      };
+
+      await saveReservationAndRegistration({
+        row,
+        reservation,
+        operationalStatus: "ready_for_arrival",
+        registration: row.registration_payload,
+        registrationStatus: "approved",
+      });
+
+      return res.json({
+        reservation,
+        registration: row.registration_payload,
+      });
+    } catch (error) {
+      console.error("staff release-access failed", error);
+      return res
+        .status(500)
+        .json(staffError("Unable to release access right now."));
+    }
+  }),
+);
+
+staffReservationsRouter.post(
+  "/reservations/:id/reject-identity",
+  asyncRoute(async (req, res) => {
+    const reservationId = String(req.params.id ?? "");
+    const note = typeof req.body?.note === "string" ? req.body.note.trim() : "";
+    if (note.length < 10) {
+      return res
+        .status(400)
+        .json(
+          staffError(
+            "Add a short note (at least 10 characters) so the guest knows what to fix.",
+          ),
+        );
+    }
+    try {
+      const row = await loadStaffReservation(reservationId);
+      if (!row) {
+        return res.status(404).json(staffError("Reservation not found."));
+      }
+      if (isReservationExpired(row.booking_status, row.operational_status)) {
+        return res
+          .status(410)
+          .json(staffError("This reservation has expired."));
+      }
+      if (registrationStatus(row) !== "under_review") {
+        return res
+          .status(409)
+          .json(
+            staffError("Only registrations under review can be sent back."),
+          );
+      }
+
+      const updatedAt = new Date().toISOString();
+      const reservation = {
+        ...row.reservation_payload,
+        registrationStatus: "in_progress",
+        operationalStatus: "in_progress",
+        accessReleasedAt: null,
+      };
+      const registration = row.registration_payload
+        ? {
+            ...row.registration_payload,
+            status: "in_progress",
+            reviewNote: note,
+            updatedAt,
+          }
+        : null;
+
+      await saveReservationAndRegistration({
+        row,
+        reservation,
+        operationalStatus: "in_progress",
+        registration,
+        registrationStatus: "in_progress",
+      });
+
+      return res.json({
+        reservation,
+        registration,
+      });
+    } catch (error) {
+      console.error("staff reject-identity failed", error);
+      return res
+        .status(500)
+        .json(staffError("Unable to return this registration right now."));
     }
   }),
 );

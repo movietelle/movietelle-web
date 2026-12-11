@@ -357,6 +357,16 @@ export function RegistrationWizard({ token }: { token: string }) {
         }
       />
 
+      {reservation.registrationStatus === "in_progress" &&
+      existingRegistration?.reviewNote ? (
+        <Alert tone="warning" className="mb-5 text-sm leading-6">
+          <strong className="font-semibold text-ink">
+            Staff requested changes.
+          </strong>{" "}
+          {existingRegistration.reviewNote}
+        </Alert>
+      ) : null}
+
       <Card className="mb-5 px-5 py-5 sm:px-7">
         <Stepper
           current={step}

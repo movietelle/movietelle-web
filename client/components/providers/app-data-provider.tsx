@@ -66,7 +66,9 @@ interface AppDataContextValue {
     inventoryConfirmed: boolean;
   }) => Promise<void>;
   markUnderReview: (reservationId: string) => Promise<void>;
-  approveRegistration: (reservationId: string) => Promise<void>;
+  approveIdentity: (reservationId: string) => Promise<void>;
+  releaseAccess: (reservationId: string) => Promise<void>;
+  rejectIdentity: (reservationId: string, note: string) => Promise<void>;
   confirmArrival: (reservationId: string) => Promise<void>;
   completeCheckout: (reservationId: string) => Promise<void>;
   cancelReservation: (reservationId: string) => Promise<void>;
@@ -262,29 +264,49 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const approveRegistration = useCallback(
+  const approveIdentity = useCallback(async (reservationId: string) => {
+    const result =
+      await movietelleApi.approveReservationIdentity(reservationId);
+    dispatch({
+      type: "registration/review",
+      id: result.registration?.id ?? `reg-${reservationId}`,
+      status: "approved",
+      reviewNote: null,
+    });
+    dispatch({
+      type: "reservation/update",
+      id: reservationId,
+      patch: {
+        registrationStatus: result.reservation.registrationStatus,
+        operationalStatus: result.reservation.operationalStatus,
+      },
+      activity: activity(
+        "registration",
+        "Identification approved",
+        "Staff cleared the guest ID. Release access when property conditions are met.",
+        reservationId,
+      ),
+    });
+  }, []);
+
+  const releaseAccess = useCallback(
     async (reservationId: string) => {
       const reservation = data.reservations.find(
         (item) => item.id === reservationId,
       );
-      if (!reservation || reservation.registrationStatus !== "under_review") {
+      if (!reservation || reservation.registrationStatus !== "approved") {
         return;
       }
       const eligibility = accessEligibility(
         data,
-        { ...reservation, registrationStatus: "approved" },
+        reservation,
         today || reservation.checkIn,
       );
       if (!eligibility.allowed) {
         return;
       }
-      const result = await movietelleApi.approveReservation(reservationId);
-      dispatch({
-        type: "registration/review",
-        id: result.registration?.id ?? `reg-${reservationId}`,
-        status: "approved",
-        reviewNote: null,
-      });
+      const result =
+        await movietelleApi.releaseReservationAccess(reservationId);
       dispatch({
         type: "reservation/update",
         id: reservationId,
@@ -296,12 +318,43 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         activity: activity(
           "arrival",
           "Access instructions released",
-          "Registration approved and manual access details unlocked.",
+          "Manual access details unlocked for the guest.",
           reservationId,
         ),
       });
     },
     [data, today],
+  );
+
+  const rejectIdentity = useCallback(
+    async (reservationId: string, note: string) => {
+      const result = await movietelleApi.rejectReservationIdentity({
+        reservationId,
+        note,
+      });
+      dispatch({
+        type: "registration/review",
+        id: result.registration?.id ?? `reg-${reservationId}`,
+        status: "in_progress",
+        reviewNote: note,
+      });
+      dispatch({
+        type: "reservation/update",
+        id: reservationId,
+        patch: {
+          registrationStatus: result.reservation.registrationStatus,
+          operationalStatus: result.reservation.operationalStatus,
+          accessReleasedAt: result.reservation.accessReleasedAt,
+        },
+        activity: activity(
+          "registration",
+          "Identification needs updates",
+          "Staff returned the registration with a note for the guest.",
+          reservationId,
+        ),
+      });
+    },
+    [],
   );
 
   const confirmArrival = useCallback(async (reservationId: string) => {
@@ -507,7 +560,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       submitGuestRegistration,
       submitGuestCheckout,
       markUnderReview,
-      approveRegistration,
+      approveIdentity,
+      releaseAccess,
+      rejectIdentity,
       confirmArrival,
       completeCheckout,
       cancelReservation,
@@ -545,7 +600,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       submitGuestRegistration,
       submitGuestCheckout,
       markUnderReview,
-      approveRegistration,
+      approveIdentity,
+      releaseAccess,
+      rejectIdentity,
       confirmArrival,
       completeCheckout,
       cancelReservation,

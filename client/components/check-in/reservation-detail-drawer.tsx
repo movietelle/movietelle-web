@@ -16,8 +16,11 @@ import {
 import { useAppData } from "@/components/providers/app-data-provider";
 import { useToday } from "@/hooks/use-today";
 import { Badge, StatusBadge } from "@/components/ui/badge";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Drawer } from "@/components/ui/drawer";
+import { Textarea } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/components/ui/toast";
@@ -62,13 +65,18 @@ export function ReservationDetailDrawer({
   const {
     data,
     markUnderReview,
-    approveRegistration,
+    approveIdentity,
+    releaseAccess,
+    rejectIdentity,
     confirmArrival,
     completeCheckout,
   } = useAppData();
   const { toast } = useToast();
   const today = useToday();
   const [openingId, setOpeningId] = useState(false);
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectNote, setRejectNote] = useState("");
+  const [rejecting, setRejecting] = useState(false);
 
   if (!reservationId) {
     return null;
@@ -112,16 +120,16 @@ export function ReservationDetailDrawer({
     today || reservation.checkIn,
   );
   const canMarkUnderReview = reservation.registrationStatus === "submitted";
-  // Approval is the act that clears the identity-review condition, so that
-  // condition cannot also block the button. Payment and arrival-window gates
-  // still apply before access may be released.
-  const approvalEligibility = accessEligibility(
+  const inIdentityReview = reservation.registrationStatus === "under_review";
+  const identityApproved = reservation.registrationStatus === "approved";
+  const awaitingRelease =
+    identityApproved && reservation.operationalStatus === "under_review";
+  const releaseEligibility = accessEligibility(
     data,
-    { ...reservation, registrationStatus: "approved" },
+    reservation,
     today || reservation.checkIn,
   );
-  const showApprove = reservation.registrationStatus === "under_review";
-  const canApprove = showApprove && approvalEligibility.allowed;
+  const canRelease = awaitingRelease && releaseEligibility.allowed;
   const canArrive = reservation.operationalStatus === "ready_for_arrival";
   const canCheckout = reservation.operationalStatus === "checked_in";
 
@@ -183,24 +191,58 @@ export function ReservationDetailDrawer({
               Mark under review
             </Button>
           ) : null}
-          {showApprove ? (
+          {inIdentityReview ? (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setRejectNote("");
+                  setRejectOpen(true);
+                }}
+              >
+                Request changes
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!hasUploadedId}
+                title={
+                  hasUploadedId
+                    ? undefined
+                    : "No ID on file. Open the registration or request changes."
+                }
+                onClick={() => {
+                  void approveIdentity(reservation.id).then(() => {
+                    toast.success("Identification approved", {
+                      description:
+                        "Release access when payment and arrival rules are satisfied.",
+                    });
+                  });
+                }}
+              >
+                Approve identification
+              </Button>
+            </>
+          ) : null}
+          {awaitingRelease ? (
             <Button
               variant="secondary"
               size="sm"
-              disabled={!canApprove}
+              disabled={!canRelease}
               title={
-                canApprove ? undefined : approvalEligibility.reasons.join(" ")
+                canRelease ? undefined : releaseEligibility.reasons.join(" ")
               }
               onClick={() => {
-                void approveRegistration(reservation.id).then(() => {
+                void releaseAccess(reservation.id).then(() => {
                   toast.success("Access instructions released", {
                     description:
-                      "Registration approved. The guest can now view manual access details.",
+                      "The guest can now view manual access details.",
                   });
                 });
               }}
             >
-              Approve & release
+              Release access
             </Button>
           ) : null}
           {canArrive ? (
@@ -232,7 +274,8 @@ export function ReservationDetailDrawer({
             </Button>
           ) : null}
           {!canMarkUnderReview &&
-          !showApprove &&
+          !inIdentityReview &&
+          !awaitingRelease &&
           !canArrive &&
           !canCheckout &&
           !["checked_out", "cancelled", "expired"].includes(
@@ -325,6 +368,26 @@ export function ReservationDetailDrawer({
           label="Total"
           value={`${formatCurrency(reservation.totalAmount)} · ${reservation.paymentStatus}`}
         />
+      </section>
+
+      <section className="mt-6 rounded-card border border-line p-4">
+        <h3 className="text-xs font-semibold text-ink">Identity review</h3>
+        <p className="mt-1 text-[11px] leading-5 text-muted">
+          Compare the uploaded ID with the guest details below. Approve when the
+          document matches the booking; request changes if the guest must
+          resubmit.
+        </p>
+        {inIdentityReview ? (
+          <Alert tone="info" className="mt-3 text-xs leading-5">
+            This registration is waiting for staff ID review.
+          </Alert>
+        ) : null}
+        {identityApproved && !unlocked ? (
+          <Alert tone="success" className="mt-3 text-xs leading-5">
+            Identification approved. Release access when all property conditions
+            are met.
+          </Alert>
+        ) : null}
       </section>
 
       <section className="mt-6">
@@ -438,6 +501,73 @@ export function ReservationDetailDrawer({
           description="The guest has not started the pre-arrival form for this booking."
         />
       ) : null}
+
+      <Dialog
+        open={rejectOpen}
+        onClose={() => {
+          if (!rejecting) {
+            setRejectOpen(false);
+          }
+        }}
+        title="Request registration changes"
+        description="The guest can edit and resubmit their form. This does not check them in or release access."
+        footer={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={rejecting}
+              onClick={() => setRejectOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={rejecting || rejectNote.trim().length < 10}
+              onClick={() => {
+                setRejecting(true);
+                void rejectIdentity(reservation.id, rejectNote.trim())
+                  .then(() => {
+                    setRejectOpen(false);
+                    toast.info("Registration returned to guest", {
+                      description:
+                        "They can update their ID and submit again from the check-in link.",
+                    });
+                  })
+                  .catch((error) => {
+                    toast.error("Unable to return registration", {
+                      description:
+                        error instanceof Error
+                          ? error.message
+                          : "Try again shortly.",
+                    });
+                  })
+                  .finally(() => setRejecting(false));
+              }}
+            >
+              {rejecting ? "Sending…" : "Send to guest"}
+            </Button>
+          </>
+        }
+      >
+        <label
+          className="block text-xs font-medium text-ink"
+          htmlFor="reject-id-note"
+        >
+          Note for the guest
+        </label>
+        <Textarea
+          id="reject-id-note"
+          className="mt-2 min-h-28"
+          value={rejectNote}
+          onChange={(event) => setRejectNote(event.target.value)}
+          placeholder="Example: The ID photo is unreadable. Please upload a clear photo of your government ID."
+        />
+        <p className="mt-2 text-[11px] text-muted">
+          Minimum 10 characters. Shown on the guest registration form.
+        </p>
+      </Dialog>
     </Drawer>
   );
 }

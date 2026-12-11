@@ -43,9 +43,16 @@ export interface MovietelleApi {
   markReservationUnderReview(
     reservationId: string,
   ): Promise<StaffReservationActionResult>;
-  approveReservation(
+  approveReservationIdentity(
     reservationId: string,
   ): Promise<StaffReservationActionResult>;
+  releaseReservationAccess(
+    reservationId: string,
+  ): Promise<StaffReservationActionResult>;
+  rejectReservationIdentity(input: {
+    reservationId: string;
+    note: string;
+  }): Promise<StaffReservationActionResult>;
   confirmReservationArrival(
     reservationId: string,
   ): Promise<StaffReservationActionResult>;

@@ -38,17 +38,22 @@ function throwBookingError(error: BookingVerificationError): never {
 async function postStaffReservationAction(
   reservationId: string,
   action: string,
+  payload?: Record<string, unknown>,
 ): Promise<StaffReservationActionResult> {
   const response = await adminApiFetch(
     `${API_BASE}/api/staff/reservations/${encodeURIComponent(reservationId)}/${action}`,
-    { method: "POST" },
+    {
+      method: "POST",
+      headers: payload ? { "Content-Type": "application/json" } : undefined,
+      body: payload ? JSON.stringify(payload) : undefined,
+    },
   );
   if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as {
+    const errorBody = (await response.json().catch(() => null)) as {
       error?: { message?: string };
     } | null;
     throw new Error(
-      body?.error?.message ?? "Unable to update this reservation.",
+      errorBody?.error?.message ?? "Unable to update this reservation.",
     );
   }
   return (await response.json()) as StaffReservationActionResult;
@@ -138,8 +143,18 @@ export const httpMovietelleApi: MovietelleApi = {
     return postStaffReservationAction(reservationId, "under-review");
   },
 
-  async approveReservation(reservationId) {
+  async approveReservationIdentity(reservationId) {
     return postStaffReservationAction(reservationId, "approve");
+  },
+
+  async releaseReservationAccess(reservationId) {
+    return postStaffReservationAction(reservationId, "release-access");
+  },
+
+  async rejectReservationIdentity({ reservationId, note }) {
+    return postStaffReservationAction(reservationId, "reject-identity", {
+      note,
+    });
   },
 
   async confirmReservationArrival(reservationId) {
