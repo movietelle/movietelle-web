@@ -20,7 +20,9 @@ import { PageHeader } from "@/components/layout/page-header";
 import { useAppData } from "@/components/providers/app-data-provider";
 import { usePropertyFilter } from "@/components/providers/property-provider";
 import { useToday } from "@/hooks/use-today";
-import { usePagination } from "@/hooks/use-pagination";
+import { useServerList } from "@/hooks/use-server-list";
+import { todayISO } from "@/lib/dates";
+import { fetchReservationsList } from "@/services/http/admin-lists-api";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
@@ -39,7 +41,6 @@ import { formatDate, formatDateTime } from "@/lib/dates";
 import {
   accessEligibility,
   enrichReservation,
-  filterReservations,
   stayNights,
 } from "@/services/selectors";
 
@@ -101,50 +102,27 @@ export function ReservationsView({
     return () => window.clearTimeout(timer);
   }, [initialReservationId]);
 
-  const rows = useMemo(() => {
-    const matches = filterReservations(data, {
+  const listResetKey = `${query}|${status}|${selectedPropertyId}|${todayValue}`;
+  const list = useServerList({
+    enabled: ready,
+    resetKey: listResetKey,
+    queryKey: [
+      "admin-list",
+      "reservations",
       query,
-      propertyId: selectedPropertyId,
-    });
-    const today = todayValue || "2000-01-01";
-    const filtered = matches.filter((reservation) => {
-      if (status === "attention") {
-        return ["in_progress", "submitted", "under_review"].includes(
-          reservation.operationalStatus,
-        );
-      }
-      if (status === "upcoming") {
-        return (
-          [
-            "not_started",
-            "in_progress",
-            "submitted",
-            "under_review",
-            "ready_for_arrival",
-          ].includes(reservation.operationalStatus) &&
-          reservation.checkOut >= today
-        );
-      }
-      if (status === "in_house") {
-        return reservation.operationalStatus === "checked_in";
-      }
-      if (status === "completed") {
-        return reservation.operationalStatus === "checked_out";
-      }
-      return true;
-    });
-    return filtered
-      .map((reservation) => enrichReservation(data, reservation))
-      .filter((item) => item !== null)
-      .toSorted((a, b) =>
-        status === "completed"
-          ? b.reservation.checkIn.localeCompare(a.reservation.checkIn)
-          : a.reservation.checkIn.localeCompare(b.reservation.checkIn),
-      );
-  }, [data, query, selectedPropertyId, status, todayValue]);
-
-  const pagination = usePagination(rows, {
-    resetKey: `${query}|${status}|${selectedPropertyId}|${todayValue}`,
+      status,
+      selectedPropertyId,
+      todayValue,
+    ],
+    fetchPage: (page, pageSize) =>
+      fetchReservationsList({
+        page,
+        pageSize,
+        query,
+        status,
+        propertyId: selectedPropertyId,
+        today: todayValue || todayISO(),
+      }),
   });
 
   const selected = useMemo(
@@ -220,12 +198,7 @@ export function ReservationsView({
             className="w-full lg:min-w-0 lg:flex-1"
             items={statusTabs.map((item) => ({
               ...item,
-              count:
-                item.value === "all"
-                  ? rows.length
-                  : item.value === status
-                    ? rows.length
-                    : undefined,
+              count: item.value === status ? list.totalItems : undefined,
             }))}
           />
           <SearchInput
@@ -236,7 +209,7 @@ export function ReservationsView({
             className="w-full lg:w-72"
           />
         </div>
-        {rows.length ? (
+        {list.totalItems ? (
           <>
             <Table>
               <Thead>
@@ -251,7 +224,7 @@ export function ReservationsView({
                 </tr>
               </Thead>
               <Tbody>
-                {pagination.items.map(
+                {list.items.map(
                   ({ reservation, guest, property, room, registration }) => (
                     <Tr key={reservation.id}>
                       <Td>
@@ -316,14 +289,14 @@ export function ReservationsView({
               </Tbody>
             </Table>
             <Pagination
-              page={pagination.page}
-              totalPages={pagination.totalPages}
-              totalItems={pagination.totalItems}
-              pageSize={pagination.pageSize}
-              rangeStart={pagination.rangeStart}
-              rangeEnd={pagination.rangeEnd}
-              onPageChange={pagination.setPage}
-              onPageSizeChange={pagination.setPageSize}
+              page={list.page}
+              totalPages={list.totalPages}
+              totalItems={list.totalItems}
+              pageSize={list.pageSize}
+              rangeStart={list.rangeStart}
+              rangeEnd={list.rangeEnd}
+              onPageChange={list.setPage}
+              onPageSizeChange={list.setPageSize}
               label="Reservation pagination"
             />
           </>

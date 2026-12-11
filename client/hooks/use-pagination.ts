@@ -25,7 +25,7 @@ export interface PaginationResult<T> {
 }
 
 /**
- * Client-side pagination for the prototype's in-memory lists.
+ * Client-side pagination for in-memory lists (desks and other snapshot-backed views).
  * Filter changes and shrinking collections adjust the page during render, so
  * a filtered view never shows an out-of-range or stale page.
  */

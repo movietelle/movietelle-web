@@ -17,7 +17,8 @@ import { z } from "zod";
 import { PageHeader } from "@/components/layout/page-header";
 import { useAppData } from "@/components/providers/app-data-provider";
 import { usePropertyFilter } from "@/components/providers/property-provider";
-import { usePagination } from "@/hooks/use-pagination";
+import { useServerList } from "@/hooks/use-server-list";
+import { fetchPaymentsList } from "@/services/http/admin-lists-api";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
@@ -268,19 +269,27 @@ export function PaymentsView() {
   const [method, setMethod] = useState("all");
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  const entries = useMemo(
-    () =>
-      buildPaymentLedger(data, {
+  const listResetKey = `${query}|${status}|${method}|${selectedPropertyId}`;
+  const list = useServerList({
+    enabled: ready,
+    resetKey: listResetKey,
+    queryKey: [
+      "admin-list",
+      "payments",
+      query,
+      status,
+      method,
+      selectedPropertyId,
+    ],
+    fetchPage: (page, pageSize) =>
+      fetchPaymentsList({
+        page,
+        pageSize,
         query,
         status,
         method,
         propertyId: selectedPropertyId,
       }),
-    [data, query, status, method, selectedPropertyId],
-  );
-
-  const pagination = usePagination(entries, {
-    resetKey: `${query}|${status}|${method}|${selectedPropertyId}`,
   });
 
   const summary = useMemo(() => {
@@ -310,11 +319,18 @@ export function PaymentsView() {
     };
   }, [data, selectedPropertyId]);
 
+  const editingEntry = useMemo(() => {
+    if (!editingId) {
+      return undefined;
+    }
+    return buildPaymentLedger(data, { propertyId: "all" }).find(
+      (entry) => entry.payment.id === editingId,
+    );
+  }, [data, editingId]);
+
   if (!ready) {
     return <PageSkeleton />;
   }
-
-  const editingEntry = entries.find((entry) => entry.payment.id === editingId);
 
   return (
     <div className="flex flex-col gap-6">
@@ -416,7 +432,7 @@ export function PaymentsView() {
               <option value="Card">Card</option>
               <option value="Cash">Cash</option>
             </Select>
-            <Badge tone="neutral">{entries.length} shown</Badge>
+            <Badge tone="neutral">{list.totalItems} shown</Badge>
           </div>
           <SearchInput
             value={query}
@@ -426,7 +442,7 @@ export function PaymentsView() {
             className="w-full lg:w-72"
           />
         </div>
-        {entries.length ? (
+        {list.totalItems ? (
           <>
             <Table>
               <Thead>
@@ -443,7 +459,7 @@ export function PaymentsView() {
                 </tr>
               </Thead>
               <Tbody>
-                {pagination.items.map((entry) => {
+                {list.items.map((entry) => {
                   const quickActions: Array<{
                     label: string;
                     patch: Partial<Payment>;
@@ -559,14 +575,14 @@ export function PaymentsView() {
               </Tbody>
             </Table>
             <Pagination
-              page={pagination.page}
-              totalPages={pagination.totalPages}
-              totalItems={pagination.totalItems}
-              pageSize={pagination.pageSize}
-              rangeStart={pagination.rangeStart}
-              rangeEnd={pagination.rangeEnd}
-              onPageChange={pagination.setPage}
-              onPageSizeChange={pagination.setPageSize}
+              page={list.page}
+              totalPages={list.totalPages}
+              totalItems={list.totalItems}
+              pageSize={list.pageSize}
+              rangeStart={list.rangeStart}
+              rangeEnd={list.rangeEnd}
+              onPageChange={list.setPage}
+              onPageSizeChange={list.setPageSize}
               label="Payment pagination"
             />
           </>

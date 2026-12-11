@@ -1,6 +1,7 @@
 import cors from "cors";
 import express from "express";
 import { asyncRoute } from "./async-route.js";
+import { adminListsRouter } from "./routes/admin-lists.js";
 import { adminResourcesRouter } from "./routes/admin-resources.js";
 import { adminRealtimeRouter } from "./routes/admin-realtime.js";
 import { guestBookingsRouter } from "./routes/guest-bookings.js";
@@ -30,6 +31,7 @@ app.use("/api/public", publicBookingRouter);
 app.use("/api", snapshotRouter);
 app.use("/api/test/acceptance", acceptanceTestHooksRouter);
 app.use("/api/admin", adminResourcesRouter);
+app.use("/api/admin/lists", adminListsRouter);
 app.use("/api/admin/realtime", adminRealtimeRouter);
 app.use("/api/staff", staffReservationsRouter);
 

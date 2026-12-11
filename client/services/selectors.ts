@@ -254,6 +254,8 @@ export interface GuestDirectoryEntry {
   totalSpend: number;
   lastStay: string | null;
   idOnFile: boolean;
+  /** Set when the row comes from a paginated admin API list. */
+  reservationCount?: number;
 }
 
 export function buildGuestDirectory(

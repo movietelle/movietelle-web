@@ -19,7 +19,8 @@ import { z } from "zod";
 import { PageHeader } from "@/components/layout/page-header";
 import { useAppData } from "@/components/providers/app-data-provider";
 import { usePropertyFilter } from "@/components/providers/property-provider";
-import { usePagination } from "@/hooks/use-pagination";
+import { useServerList } from "@/hooks/use-server-list";
+import { fetchGuestsList } from "@/services/http/admin-lists-api";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
@@ -403,18 +404,19 @@ export function GuestsView({ initialGuestId }: { initialGuestId?: string }) {
     initialGuestId ?? null,
   );
 
-  const entries = useMemo(
-    () =>
-      buildGuestDirectory(data, {
+  const listResetKey = `${query}|${idStatus}|${selectedPropertyId}`;
+  const list = useServerList({
+    enabled: ready,
+    resetKey: listResetKey,
+    queryKey: ["admin-list", "guests", query, idStatus, selectedPropertyId],
+    fetchPage: (page, pageSize) =>
+      fetchGuestsList({
+        page,
+        pageSize,
         query,
         idStatus,
         propertyId: selectedPropertyId,
       }),
-    [data, query, idStatus, selectedPropertyId],
-  );
-
-  const pagination = usePagination(entries, {
-    resetKey: `${query}|${idStatus}|${selectedPropertyId}`,
   });
 
   const scoped = useMemo(
@@ -523,7 +525,7 @@ export function GuestsView({ initialGuestId }: { initialGuestId?: string }) {
               <option value="verified">ID on file</option>
               <option value="pending">ID pending</option>
             </Select>
-            <Badge tone="neutral">{entries.length} shown</Badge>
+            <Badge tone="neutral">{list.totalItems} shown</Badge>
           </div>
           <SearchInput
             value={query}
@@ -533,7 +535,7 @@ export function GuestsView({ initialGuestId }: { initialGuestId?: string }) {
             className="w-full sm:w-64"
           />
         </div>
-        {entries.length ? (
+        {list.totalItems ? (
           <>
             <Table>
               <Thead>
@@ -548,7 +550,7 @@ export function GuestsView({ initialGuestId }: { initialGuestId?: string }) {
                 </tr>
               </Thead>
               <Tbody>
-                {pagination.items.map((entry) => (
+                {list.items.map((entry) => (
                   <Tr key={entry.guest.id}>
                     <Td>
                       <div className="flex items-center gap-2.5">
@@ -588,7 +590,7 @@ export function GuestsView({ initialGuestId }: { initialGuestId?: string }) {
                     </Td>
                     <Td>
                       <p className="text-[13px] font-medium text-ink">
-                        {entry.reservations.length}
+                        {entry.reservationCount ?? entry.reservations.length}
                       </p>
                       <p className="text-[10px] text-muted">
                         {entry.activeCount} active
@@ -612,14 +614,14 @@ export function GuestsView({ initialGuestId }: { initialGuestId?: string }) {
               </Tbody>
             </Table>
             <Pagination
-              page={pagination.page}
-              totalPages={pagination.totalPages}
-              totalItems={pagination.totalItems}
-              pageSize={pagination.pageSize}
-              rangeStart={pagination.rangeStart}
-              rangeEnd={pagination.rangeEnd}
-              onPageChange={pagination.setPage}
-              onPageSizeChange={pagination.setPageSize}
+              page={list.page}
+              totalPages={list.totalPages}
+              totalItems={list.totalItems}
+              pageSize={list.pageSize}
+              rangeStart={list.rangeStart}
+              rangeEnd={list.rangeEnd}
+              onPageChange={list.setPage}
+              onPageSizeChange={list.setPageSize}
               label="Guest pagination"
             />
           </>
