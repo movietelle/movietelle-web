@@ -19,6 +19,7 @@ import type {
   PaymentTransaction,
   Property,
   Registration,
+  Reservation,
   Room,
   StaffTask,
 } from "@/types/domain";
@@ -72,6 +73,10 @@ interface AppDataContextValue {
   confirmArrival: (reservationId: string) => Promise<void>;
   completeCheckout: (reservationId: string) => Promise<void>;
   cancelReservation: (reservationId: string) => Promise<void>;
+  reassignReservationStay: (
+    reservationId: string,
+    input: { checkIn: string; checkOut: string; roomId: string },
+  ) => Promise<Reservation>;
   updateGuest: (guest: Guest) => Promise<void>;
   upsertProperty: (property: Property) => Promise<void>;
   upsertRoom: (room: Room) => Promise<void>;
@@ -402,6 +407,28 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const reassignReservationStay = useCallback(
+    async (
+      reservationId: string,
+      input: { checkIn: string; checkOut: string; roomId: string },
+    ) => {
+      const reservation = await httpPatchReservation(reservationId, input);
+      dispatch({
+        type: "reservation/update",
+        id: reservationId,
+        patch: reservation,
+        activity: activity(
+          "registration",
+          "Stay reassigned",
+          "Dates or room were updated after an availability check.",
+          reservationId,
+        ),
+      });
+      return reservation;
+    },
+    [],
+  );
+
   const cancelReservation = useCallback(async (reservationId: string) => {
     const patch = {
       operationalStatus: "cancelled" as const,
@@ -566,6 +593,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       confirmArrival,
       completeCheckout,
       cancelReservation,
+      reassignReservationStay,
       updateGuest: async (guest) => {
         await httpUpsertGuest(guest);
         dispatch({ type: "guest/upsert", guest });
@@ -606,6 +634,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       confirmArrival,
       completeCheckout,
       cancelReservation,
+      reassignReservationStay,
       beginBookingCheckout,
       processBookingPayment,
       releaseBookingHold,

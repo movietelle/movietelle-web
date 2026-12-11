@@ -85,6 +85,7 @@ export function isPhysicalRoomAvailable(
   checkOut: string,
   now: string,
   ignoreHoldId?: string,
+  ignoreReservationId?: string,
 ): boolean {
   const room = data.rooms.find((item) => item.id === roomId);
   if (!room) {
@@ -100,6 +101,7 @@ export function isPhysicalRoomAvailable(
   }
   const reserved = data.reservations.some(
     (reservation) =>
+      reservation.id !== ignoreReservationId &&
       reservation.roomId === roomId &&
       isReservationBlocking(reservation) &&
       stayOverlaps(

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -30,7 +31,8 @@ import { Card } from "@/components/ui/card";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { SearchInput } from "@/components/ui/input";
+import { Field } from "@/components/ui/field";
+import { Input, SearchInput, Select } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { Tabs } from "@/components/ui/tabs";
@@ -43,6 +45,7 @@ import {
   enrichReservation,
   stayNights,
 } from "@/services/selectors";
+import type { Reservation, Room } from "@/types/domain";
 
 const statusTabs = [
   { value: "all", label: "All" },
@@ -57,6 +60,126 @@ function maskId(value: string): string {
     return "••••";
   }
   return `•••• ${value.slice(-4)}`;
+}
+
+function canReassignStay(status: string): boolean {
+  return !["checked_in", "checked_out", "cancelled", "expired"].includes(
+    status,
+  );
+}
+
+function ReservationStayEditDialog({
+  open,
+  reservation,
+  rooms,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  reservation: Reservation;
+  rooms: Room[];
+  onClose: () => void;
+  onSave: (input: {
+    checkIn: string;
+    checkOut: string;
+    roomId: string;
+  }) => Promise<void>;
+}) {
+  const [checkIn, setCheckIn] = useState(reservation.checkIn);
+  const [checkOut, setCheckOut] = useState(reservation.checkOut);
+  const [roomId, setRoomId] = useState(reservation.roomId);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const propertyRooms = rooms.filter(
+    (room) => room.propertyId === reservation.propertyId,
+  );
+
+  return (
+    <Dialog
+      open={open}
+      onClose={() => {
+        if (!saving) {
+          onClose();
+        }
+      }}
+      title="Edit stay dates and room"
+      description="Availability is re-checked on the server. Totals and balances update from the selected room rate."
+      footer={
+        <>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={saving}
+            onClick={onClose}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={saving}
+            onClick={() => {
+              setSaving(true);
+              setError(null);
+              void onSave({ checkIn, checkOut, roomId })
+                .then(() => onClose())
+                .catch((cause) => {
+                  setError(
+                    cause instanceof Error
+                      ? cause.message
+                      : "Unable to save this stay.",
+                  );
+                })
+                .finally(() => setSaving(false));
+            }}
+          >
+            {saving ? "Saving…" : "Save stay"}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Check-in" htmlFor="stay-check-in" required>
+          <Input
+            id="stay-check-in"
+            type="date"
+            value={checkIn}
+            onChange={(event) => setCheckIn(event.target.value)}
+          />
+        </Field>
+        <Field label="Check-out" htmlFor="stay-check-out" required>
+          <Input
+            id="stay-check-out"
+            type="date"
+            value={checkOut}
+            onChange={(event) => setCheckOut(event.target.value)}
+          />
+        </Field>
+        <Field
+          label="Room"
+          htmlFor="stay-room"
+          className="sm:col-span-2"
+          required
+        >
+          <Select
+            id="stay-room"
+            value={roomId}
+            onChange={(event) => setRoomId(event.target.value)}
+          >
+            {propertyRooms.map((room) => (
+              <option key={room.id} value={room.id}>
+                {room.name} · {formatCurrency(room.ratePerNight)}/night
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      {error ? (
+        <p className="mt-3 text-xs leading-5 text-danger">{error}</p>
+      ) : null}
+    </Dialog>
+  );
 }
 
 function DetailLine({
@@ -81,7 +204,9 @@ export function ReservationsView({
 }: {
   initialReservationId?: string;
 }) {
-  const { data, ready, cancelReservation } = useAppData();
+  const { data, ready, cancelReservation, reassignReservationStay } =
+    useAppData();
+  const queryClient = useQueryClient();
   const { selectedPropertyId } = usePropertyFilter();
   const todayValue = useToday();
   const { toast } = useToast();
@@ -91,6 +216,7 @@ export function ReservationsView({
     initialReservationId ?? null,
   );
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [editStayOpen, setEditStayOpen] = useState(false);
 
   useEffect(() => {
     if (!initialReservationId) {
@@ -424,14 +550,29 @@ export function ReservationsView({
                 />
               </section>
               <section className="rounded-card border border-line bg-canvas/40 p-4">
-                <h3 className="mb-1 flex items-center gap-2 text-xs font-semibold text-ink">
-                  <CalendarDays className="size-3.5 text-primary" aria-hidden />
-                  Stay
-                </h3>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 text-xs font-semibold text-ink">
+                    <CalendarDays
+                      className="size-3.5 text-primary"
+                      aria-hidden
+                    />
+                    Stay
+                  </h3>
+                  {canReassignStay(selected.reservation.operationalStatus) ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setEditStayOpen(true)}
+                    >
+                      Edit stay
+                    </Button>
+                  ) : null}
+                </div>
                 <DetailLine
                   label="Dates"
                   value={`${formatDate(selected.reservation.checkIn)} → ${formatDate(selected.reservation.checkOut)}`}
                 />
+                <DetailLine label="Room" value={selected.room.name} />
                 <DetailLine
                   label="Nights"
                   value={stayNights(selected.reservation)}
@@ -575,6 +716,26 @@ export function ReservationsView({
           </div>
         ) : null}
       </Dialog>
+
+      {selected ? (
+        <ReservationStayEditDialog
+          key={`${selected.reservation.id}-${editStayOpen ? "open" : "closed"}`}
+          open={editStayOpen}
+          reservation={selected.reservation}
+          rooms={data.rooms}
+          onClose={() => setEditStayOpen(false)}
+          onSave={async (input) => {
+            await reassignReservationStay(selected.reservation.id, input);
+            await queryClient.invalidateQueries({
+              queryKey: ["admin-list", "reservations"],
+            });
+            toast.success("Stay updated", {
+              description:
+                "Dates, room, and pricing were saved after an availability check.",
+            });
+          }}
+        />
+      ) : null}
 
       <ConfirmationDialog
         open={confirmCancel}

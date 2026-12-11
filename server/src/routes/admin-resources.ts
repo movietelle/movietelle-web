@@ -2,6 +2,10 @@ import { Router } from "express";
 import { asyncRoute } from "../async-route.js";
 import { pool } from "../db.js";
 import { requireAdminAuth } from "../middleware/admin-auth.js";
+import {
+  mergeReservationStayPatch,
+  persistReservationRow,
+} from "../admin/reservation-stay-patch.js";
 import { buildAppSnapshot } from "../snapshot/build-app-snapshot.js";
 
 export const adminResourcesRouter = Router();
@@ -227,42 +231,19 @@ adminResourcesRouter.patch(
     const id = String(req.params.id ?? "");
     const patch = asRecord(req.body);
     try {
-      const row = await pool.query<{
-        payload: Record<string, unknown>;
-        booking_status: string;
-        operational_status: string;
-      }>(
-        `SELECT payload, booking_status, operational_status FROM reservations WHERE id = $1`,
-        [id],
-      );
-      if (!row.rows[0]) {
-        return res.status(404).json(errorMessage("Reservation not found."));
+      const merged = await mergeReservationStayPatch(id, patch);
+      if (!merged.ok) {
+        return res.status(merged.status).json(errorMessage(merged.message));
       }
-      const current = {
-        ...row.rows[0].payload,
-        id,
-        bookingStatus:
-          row.rows[0].payload.bookingStatus ?? row.rows[0].booking_status,
-        operationalStatus:
-          row.rows[0].payload.operationalStatus ??
-          row.rows[0].operational_status,
-      };
-      const reservation: Record<string, unknown> = {
-        ...asRecord(current),
-        ...patch,
-        id,
-      };
-      const bookingStatus = String(
-        reservation.bookingStatus ?? row.rows[0].booking_status,
-      );
+      const reservation = merged.reservation;
+      const bookingStatus = String(reservation.bookingStatus ?? "confirmed");
       const operationalStatus = String(
-        reservation.operationalStatus ?? row.rows[0].operational_status,
+        reservation.operationalStatus ?? "not_started",
       );
-      await pool.query(
-        `UPDATE reservations
-       SET booking_status = $1, operational_status = $2, payload = $3::jsonb
-       WHERE id = $4`,
-        [bookingStatus, operationalStatus, JSON.stringify(reservation), id],
+      await persistReservationRow(
+        reservation,
+        bookingStatus,
+        operationalStatus,
       );
       return res.json({ reservation });
     } catch (err) {
