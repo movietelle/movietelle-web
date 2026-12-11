@@ -1,6 +1,7 @@
 # Development status
 
-Last updated: 10 December 2026 — public booking + admin writes on Neon
+Last updated: 11 December 2026 — HTTP-only client, staff ID review, paginated
+admin lists, stay reassignment (`123b97b`…`ba47f50`)
 
 ## Current state
 
@@ -35,9 +36,27 @@ public booking persistence):
 - Staff ID document presigned download; production admin JWT defaults;
   Neon Realtime admin queue sync on staff desks.
 
+Delivered in milestone 11 (commits `123b97b`…`ba47f50`):
+
+- **HTTP-only client:** removed in-browser `mockApi`, local prototype
+  `localStorage`, and `MockDataProvider`; `AppDataProvider` always hydrates
+  from `GET /api/snapshot`. Acceptance tests start API + production client
+  (`playwright.acceptance.config.ts`).
+- **Staff ID review:** separate identity **approve** / **reject** (with note)
+  and **release access** staff endpoints; server-side `accessEligibility` on
+  release; presigned **ID document download** for desk review.
+- **Paginated admin lists:** `GET /api/admin/lists/{reservations,guests,payments}`
+  with property scope, filters, and query; reservations, guests, and payments
+  views load pages through `useServerList` + TanStack Query.
+- **Stay reassignment:** `PATCH /api/admin/reservations/:id` validates dates,
+  same-property room, holds/blocks/overlaps, and recalculates
+  pricing/balance; reservations UI **Edit stay** dialog.
+
 Still partial:
 
-- Formal assistive-technology audit; bulk ops and API-backed list pagination.
+- Formal assistive-technology audit; bulk staff operations (multi-select desks).
+- Desks/dashboard still hydrate full `GET /api/snapshot`; list mutations do not
+  always invalidate paginated queries (payments edits).
 
 Verification (milestone 9):
 
@@ -328,6 +347,9 @@ and JWT-gated snapshot when `ADMIN_AUTH_REQUIRED=true`.
    settings, tests, and documentation (committed as atomic milestones).
 10. `feat(server)` through `chore(client)` — Neon-backed Express API, guest and
     staff HTTP slice, Neon Auth (`42c0114`…`30f7916`; see milestone 9).
+11. `refactor(client)` through `feat(admin)` — HTTP-only client, staff ID
+    review + access release, paginated admin lists, stay reassignment
+    (`123b97b`…`ba47f50`; see milestone 11 in Current state).
 
 ## Preserved business rules
 
@@ -340,7 +362,7 @@ and JWT-gated snapshot when `ADMIN_AUTH_REQUIRED=true`.
 - Property QR pages only start a lookup and never grant room access.
 - Calendar occupancy and room-overlap detection.
 - Payment edits keep reservation balances synchronized.
-- Guarded settings save/reset and demo-data restoration.
+- Guarded settings save and form reset (persisted via admin API).
 
 ## Verification log
 
@@ -355,9 +377,9 @@ and JWT-gated snapshot when `ADMIN_AUTH_REQUIRED=true`.
 | Production HTTP smoke check                              | pass — all sampled routes HTTP 200                                     |
 | `GET /api/neon/smoke` (deployed branch)                  | pass — postgres, auth, storage, functions, AI catalog, realtime        |
 | Guest/staff API (HTTP mode, manual/curl)                 | pass — check-in, registration, verify, checkout, snapshot, staff queue |
+| `npm run check` (post–`ba47f50`)                         | pass — lint, format:check, typecheck (both workspaces)                 |
 
 Browser automation was available for frontend milestones; milestone 9 adds API
-verification via build output and HTTP smoke. Formal assistive-technology
-testing remains a reported limitation. Re-run Playwright after changing default
-data mode to HTTP if regression coverage for persisted guest/staff flows is
-required.
+verification via build output and HTTP smoke. Milestone 11 runs acceptance with
+API + client webServers. Formal assistive-technology testing remains a reported
+limitation; re-run Playwright after desk, paginated list, or stay-patch changes.

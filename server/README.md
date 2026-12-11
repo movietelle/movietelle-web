@@ -1,19 +1,42 @@
 # Server
 
-Express + TypeScript API for the Movietelle self check-in app.
+Express + TypeScript API for Movietelle. Runs on port **3001** by default;
+the Next.js client uses **3000**.
 
 ## Scripts
 
-- `npm run dev` — run the server with hot reload (tsx watch)
+- `npm run dev` — run the server with hot reload (`tsx watch`)
 - `npm run build` — compile TypeScript to `dist/`
-- `npm start` — run the compiled server
+- `npm start` — run the compiled server (`node dist/src/index.js`)
 - `npm run typecheck` — type-check without emitting files
 - `npm run lint` / `npm run format` — lint with oxlint / format with Biome
+- `npm run export-snapshot` — bundle client seed data into `seed/data/app-snapshot.json`
 
 ## Configuration
 
-Copy `.env.example` to `.env` and adjust as needed.
+Copy `.env.example` to `.env.local`. After `neon deploy` from this directory,
+Neon writes branch credentials into `.env.local` (never commit it).
 
-| Variable | Default | Description                                                  |
-| -------- | ------- | ------------------------------------------------------------ |
-| `PORT`   | `3001`  | Port the HTTP server listens on (3000 is used by the client) |
+| Variable                | Default | Description                                    |
+| ----------------------- | ------- | ---------------------------------------------- |
+| `PORT`                  | `3001`  | HTTP listen port                               |
+| `DATABASE_URL`          | —       | Neon Postgres (from `neon deploy`)             |
+| `ADMIN_AUTH_REQUIRED`   | `false` | Require Bearer JWT on admin routes when `true` |
+| `ACCEPTANCE_TEST_HOOKS` | `false` | Test-only seed hooks for Playwright acceptance |
+
+See root [`README.md`](../README.md) and [`docs/PRODUCTION_AUTH.md`](../docs/PRODUCTION_AUTH.md) for Neon Auth and production defaults.
+
+## HTTP surface (summary)
+
+| Prefix                      | Purpose                                                             |
+| --------------------------- | ------------------------------------------------------------------- |
+| `/api/guest/*`              | Check-in context, registration, booking verify, checkout, ID upload |
+| `/api/public/booking/*`     | Public booking begin, payment, confirmation                         |
+| `/api/snapshot`             | Admin read model (JSON seed + live Postgres overlay)                |
+| `/api/admin/lists/*`        | Paginated reservations, guests, payments                            |
+| `/api/admin/*`              | CRUD + `PATCH` reservations (including stay edits)                  |
+| `/api/staff/reservations/*` | Desk lifecycle, ID download, approve/reject/release                 |
+| `/api/neon/*`               | Config and service smoke tests                                      |
+| `/health`                   | Liveness for Playwright webServer                                   |
+
+Neon IaC lives in `neon.ts`; run `neon deploy` only from `server/`.

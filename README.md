@@ -83,12 +83,12 @@ client/
 │   ├── public/                  # Booking search, property cards, checkout, confirmation
 │   ├── ui/                      # Custom UI primitives (no component library)
 │   └── ...                      # Feature-specific components
-├── hooks/                       # Today, pagination, hold countdown
+├── hooks/                       # Today, pagination, useServerList, hold countdown
 ├── lib/                         # Formatting, dates, class utilities
 ├── services/
 │   ├── booking/                 # Availability, pricing, holds/attempts, payment boundary
 │   ├── contracts.ts             # MovietelleApi contract (guest + staff + snapshot)
-│   ├── http/                    # HTTP client (`movietelle-api`, admin JWT helper, ID upload)
+│   ├── http/                    # HTTP client (`movietelle-api`, `admin-lists-api`, JWT, ID upload)
 │   ├── app-data/                # Client reducer (cache over API snapshot)
 │   └── seed/                    # Baseline dataset for Postgres export
 ├── lib/auth/                    # Neon Auth client/server helpers (staff sign-in)
@@ -101,7 +101,8 @@ client/
 server/
 ├── neon.ts                      # Neon IaC (postgres, auth, functions, storage, …)
 ├── migrations/                  # SQL migrations (guest core schema, registrations)
-├── src/routes/                  # Guest, snapshot, staff reservation actions
+├── src/routes/                  # Guest, snapshot, staff, admin lists, admin CRUD
+├── src/admin/                   # Paginated list queries, stay patch merge
 ├── src/middleware/admin-auth.ts # Optional Bearer JWT verification (Neon Auth JWKS)
 ├── seed/data/app-snapshot.json  # Baseline admin snapshot overlaid with Postgres rows
 └── src/neon-services.ts         # Service smoke helpers used by GET /api/neon/smoke
@@ -198,22 +199,23 @@ consistent 4px spacing rhythm.
 ## Staff routes
 
 - `/dashboard` is the operational overview.
-- `/reservations` supports search, status filters, deep links from global
-  search, guest-link copying, and cancellation.
-- `/admin/check-in` is the registration review and arrival desk. The public
-  guest portal remains at `/check-in`; the two flows intentionally use separate
-  paths.
+- `/reservations` uses server-paginated lists, status filters, deep links,
+  guest-link copying, cancellation, and **Edit stay** (dates/room with availability
+  re-check).
+- `/admin/check-in` is the registration review desk: approve or reject uploaded
+  ID, release access when eligible, then confirm arrival separately. The public
+  guest portal remains at `/check-in`.
 - `/admin/check-out` tracks departures and records staff-confirmed check-outs.
 - `/calendar` shows occupancy, movement markers, and room conflicts.
 - `/admin/properties` and `/admin/properties/[propertyId]` manage property
   details and release conditions.
 - `/rooms` tracks room readiness and supports status changes.
-- `/guests` filters guest profiles by identity status and stay history, and
-  edits contact metadata without exposing documents.
-- `/payments` filters records by status and method, edits amounts and refunds,
-  recalculates reservation balances, and shows charge/refund transactions.
-- `/settings` saves local workspace preferences, supports form reset, and offers
-  a confirmed restore of the seed dataset.
+- `/guests` and `/payments` load server-paginated directories; guests filter by
+  identity status and edit contact metadata without exposing documents.
+- `/payments` edits amounts and refunds, recalculates reservation balances, and
+  shows charge/refund transactions.
+- `/settings` saves workspace preferences through the admin API and supports
+  form reset to the last saved snapshot values.
 - Property scoping in the header applies across the staff views.
 
 ## Current limitations

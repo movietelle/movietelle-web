@@ -1,8 +1,9 @@
 # Development report
 
-Date: 9 December 2026  
-Status: Frontend prototype complete; Express API on Neon with guest/staff HTTP slice
-and optional Neon Auth (commits `42c0114`…`30f7916`)
+Date: 11 December 2026  
+Status: Frontend prototype complete; Express API on Neon with guest/staff HTTP slice,
+public booking persistence, HTTP-only client, paginated admin lists, staff ID review,
+and stay reassignment (commits `42c0114`…`ba47f50`; see `DEVELOPMENT_STATUS.md`)
 
 This report is organized as an A–R handoff: project context, implementation,
 shared architecture, verification, limitations, the public booking milestone,
@@ -41,30 +42,30 @@ Express API.
 
 Delivered routes:
 
-| Route                            | Purpose                                                |
-| -------------------------------- | ------------------------------------------------------ |
-| `/`                              | Public booking landing page and availability search    |
-| `/properties`                    | Public property collection                             |
-| `/properties/[slug]`             | Public property detail, room types, rules, and contact |
-| `/search`                        | Availability search results with pricing               |
-| `/book/[roomId]`                 | Guest details, hold, and simulated checkout            |
-| `/booking/confirmation/[token]`  | Booking confirmation, snapshots, and guest portal link |
-| `/check-in`                      | Guest booking-token and email lookup                   |
-| `/check-in/[token]`              | Five-step registration with save/resume                |
-| `/check-out`                     | Guest departure lookup                                 |
-| `/check-out/[token]`             | Departure checklist and confirmation                   |
-| `/qr/[propertyId]`               | Static property QR landing page                        |
-| `/dashboard`                     | Operational overview                                   |
-| `/reservations`                  | Reservation list, filters, details, cancellation       |
-| `/admin/check-in`                | Registration review and arrival desk                   |
-| `/admin/check-out`               | Departure desk and staff completion                    |
-| `/calendar`                      | Occupancy calendar and conflict detection              |
-| `/admin/properties`              | Property cards and portfolio access                    |
-| `/admin/properties/[propertyId]` | Property details, rules, release conditions            |
-| `/rooms`                         | Room readiness, filters, and status changes            |
-| `/guests`                        | Guest directory, profiles, and contact edits           |
-| `/payments`                      | Payment ledger, refunds, balances, transaction ledger  |
-| `/settings`                      | Workspace, booking, deposit, and demo-data settings    |
+| Route                            | Purpose                                                 |
+| -------------------------------- | ------------------------------------------------------- |
+| `/`                              | Public booking landing page and availability search     |
+| `/properties`                    | Public property collection                              |
+| `/properties/[slug]`             | Public property detail, room types, rules, and contact  |
+| `/search`                        | Availability search results with pricing                |
+| `/book/[roomId]`                 | Guest details, hold, and simulated checkout             |
+| `/booking/confirmation/[token]`  | Booking confirmation, snapshots, and guest portal link  |
+| `/check-in`                      | Guest booking-token and email lookup                    |
+| `/check-in/[token]`              | Five-step registration with save/resume                 |
+| `/check-out`                     | Guest departure lookup                                  |
+| `/check-out/[token]`             | Departure checklist and confirmation                    |
+| `/qr/[propertyId]`               | Static property QR landing page                         |
+| `/dashboard`                     | Operational overview                                    |
+| `/reservations`                  | Server-paginated list, filters, stay edit, cancellation |
+| `/admin/check-in`                | Registration review and arrival desk                    |
+| `/admin/check-out`               | Departure desk and staff completion                     |
+| `/calendar`                      | Occupancy calendar and conflict detection               |
+| `/admin/properties`              | Property cards and portfolio access                     |
+| `/admin/properties/[propertyId]` | Property details, rules, release conditions             |
+| `/rooms`                         | Room readiness, filters, and status changes             |
+| `/guests`                        | Guest directory, profiles, and contact edits            |
+| `/payments`                      | Payment ledger, refunds, balances, transaction ledger   |
+| `/settings`                      | Workspace, booking, deposit, and notification settings  |
 
 Staff property management now lives under `/admin/properties` so the required
 public `/properties` route can coexist with it. Guest registration and arrival
@@ -103,12 +104,12 @@ components/
   public/         Booking search, cards, checkout, confirmation
   ui/             Custom primitives (see section L)
   ...             Feature-specific dashboard, guest, and admin views
-hooks/            useToday, useNow, useHoldCountdown, pagination
+hooks/            useToday, useNow, useHoldCountdown, pagination, useServerList
 lib/              Dates, formatting, class utility
 services/
   booking/        Availability, pricing, payment boundary, record helpers
   contracts.ts    MovietelleApi contract (guest, staff, snapshot)
-  http/           movietelle-api, admin Bearer helper, ID upload helper
+  http/           movietelle-api, admin-lists-api, admin Bearer helper, ID upload
   app-data/       Client reducer cache over API snapshot
   seed/           Baseline dataset exported to server app-snapshot.json
 lib/auth/         Neon Auth (staff sign-in proxy and client)
@@ -117,7 +118,8 @@ types/domain.ts   Canonical domain interfaces
 server/
   neon.ts         Neon service declarations (deploy from server/)
   migrations/     Postgres schema for guests, reservations, registrations
-  src/routes/     Guest, snapshot, staff reservation actions
+  src/routes/     Guest, snapshot, staff, admin lists, admin CRUD
+  src/admin/      List queries, reservation stay patch merge
   seed/data/      app-snapshot.json baseline for admin read model
 ```
 
@@ -253,10 +255,12 @@ Client persistence keys:
 - `movietelle:registration-draft:${token}` — per-booking registration draft
 
 The provider exposes typed actions for registration submission, review,
-approval, arrival confirmation, check-out, cancellation, guest/profile edits,
-property and room edits, payment updates, task updates, settings updates, and
-demo-data reset. Payment updates also synchronize the linked reservation
-balance and payment status.
+approval, access release, arrival confirmation, check-out, cancellation,
+guest/profile edits, property and room edits, payment updates, task updates,
+settings updates, and stay reassignment (with list query invalidation).
+Payment updates also synchronize the linked reservation balance and payment
+status. Reservations, guests, and payments tables can page against
+`GET /api/admin/lists/*` while desks still use the snapshot cache.
 
 Hydration and time reads happen after mount to keep prerendering safe.
 
@@ -273,7 +277,10 @@ Hydration and time reads happen after mount to keep prerendering safe.
   check-out are separate events.
 - Static property QR codes never grant access.
 - ID files upload to Neon object storage via presigned URLs; registration stores
-  `documentKey`. Staff download/review APIs are not built yet.
+  `documentKey`. Staff fetch a presigned download via
+  `GET /api/staff/reservations/:id/id-document` and approve, reject, or release
+  access through separate desk actions (identity approval no longer implies access
+  release).
 - No real payments, smart locks, email, or SMS delivery are connected.
 - `autoReleaseAccess` is persisted in workspace settings but has no consuming
   logic. It is labeled as a saved preference only; the prototype always
@@ -410,14 +417,14 @@ The suite runs against `next start` on `http://localhost:3100`, not a dev
 server. It uses Playwright's Chromium at 1440×900 (desktop) and 390×844 with
 touch/mobile flags, with `en-PH` locale and `Asia/Manila` timezone.
 
-| Area          | Coverage                                                                                                                                                                                                                                                                                                                                              | Final result    |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| Guest portal  | Lookup validation, keyboard submit, whitespace trimming, uppercase tokens, invalid/expired/cancelled tokens, five-step registration with validation and draft resume/isolation/malformed-draft recovery, QR landing, check-out eligibility/checklist/confirmation, duplicate and invalid check-out tokens                                             | 9/9 per project |
-| Administrator | Dashboard metrics/chart/queue, reservations search/filters/deep links/guest-link copy/cancellation, persisted guest verification, check-in lifecycle, approval release conditions, check-out completion and duplicate prevention, calendar navigation and overlap detection, settings validation/persistence, global search guest deep link           | 9/9 per project |
-| Payments      | Ledger list/filter/search, mark partial paid, mark paid partial, refund and access gating, edit validation/persistence, property scoping                                                                                                                                                                                                              | 6/6 per project |
-| Public site   | Landing browse, property collection and detail, availability search and pricing, date-blocked rooms, successful payment/confirmation, admin integration, failed/cancelled payment, hold expiry, refresh resume, responsive overflow, no console errors                                                                                                | 8/8 per project |
-| Shared UI     | Dialog focus trap and Escape, dropdown Home/End, tabs arrow keys, switch `aria-checked`, mobile navigation Escape/focus trap, skip-link focus, no horizontal document overflow at 1440/768/390/320, no console errors on routed app                                                                                                                   | 9/9 per project |
-| Routed app    | `/`, `/properties`, `/properties/[slug]`, `/search`, `/dashboard`, `/reservations`, `/admin/check-in`, `/admin/check-out`, `/calendar`, `/admin/properties`, `/rooms`, `/guests`, `/payments`, `/settings`, `/check-in`, `/check-in/[token]`, `/check-out`, `/check-out/[token]`, `/qr/[propertyId]`, plus property detail and reservation deep links | all 98 tests    |
+| Area          | Coverage                                                                                                                                                                                                                                                                                                                                                                                                                   | Final result    |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| Guest portal  | Lookup validation, keyboard submit, whitespace trimming, uppercase tokens, invalid/expired/cancelled tokens, five-step registration with validation and draft resume/isolation/malformed-draft recovery, QR landing, check-out eligibility/checklist/confirmation, duplicate and invalid check-out tokens                                                                                                                  | 9/9 per project |
+| Administrator | Dashboard metrics/chart/queue, reservations search/filters/deep links/stay edit/guest-link copy/cancellation, server-paginated lists, persisted guest verification, check-in lifecycle (ID approve/reject, separate access release), approval release conditions, check-out completion and duplicate prevention, calendar navigation and overlap detection, settings validation/persistence, global search guest deep link | 9/9 per project |
+| Payments      | Ledger list/filter/search, mark partial paid, mark paid partial, refund and access gating, edit validation/persistence, property scoping                                                                                                                                                                                                                                                                                   | 6/6 per project |
+| Public site   | Landing browse, property collection and detail, availability search and pricing, date-blocked rooms, successful payment/confirmation, admin integration, failed/cancelled payment, hold expiry, refresh resume, responsive overflow, no console errors                                                                                                                                                                     | 8/8 per project |
+| Shared UI     | Dialog focus trap and Escape, dropdown Home/End, tabs arrow keys, switch `aria-checked`, mobile navigation Escape/focus trap, skip-link focus, no horizontal document overflow at 1440/768/390/320, no console errors on routed app                                                                                                                                                                                        | 9/9 per project |
+| Routed app    | `/`, `/properties`, `/properties/[slug]`, `/search`, `/dashboard`, `/reservations`, `/admin/check-in`, `/admin/check-out`, `/calendar`, `/admin/properties`, `/rooms`, `/guests`, `/payments`, `/settings`, `/check-in`, `/check-in/[token]`, `/check-out`, `/check-out/[token]`, `/qr/[propertyId]`, plus property detail and reservation deep links                                                                      | all 98 tests    |
 
 Screenshots were written to `artifacts/screenshots/` (exploratory route,
 workflow, dialog, property-scoped, public booking, and viewport captures).
@@ -509,11 +516,10 @@ browser before a source change was made.
 Current limitations:
 
 - Auth is staff-only and opt-in; no RBAC beyond “valid Neon Auth JWT”.
-- Staff cannot fetch uploaded ID documents yet; realtime is smoke-tested only.
-- No real payment processing, smart locks, or notifications.
+- No real payment processing, smart locks, or transactional notifications.
 - `autoReleaseAccess` is a saved preference with no automation behind it.
-- Bulk operations are not implemented; list pagination is client-side only.
-- Reservation date and room reassignment editing is not yet available.
+- Bulk operations are not implemented; some list views still rely on the full
+  snapshot for detail drawers while tables page via `/api/admin/lists`.
 - Staff task assignment beyond dashboard visibility is not implemented.
 - Registration drafts and property scope persist in `localStorage`; authoritative
   records live in Postgres via the API.
@@ -522,12 +528,12 @@ Current limitations:
 
 Recommended next steps:
 
-1. Staff ID document review (`GET` presigned download) with auth enforced.
-2. Turn on `ADMIN_AUTH_REQUIRED` in deployed environments; add trusted domains
+1. Turn on `ADMIN_AUTH_REQUIRED` in deployed environments; add trusted domains
    and custom SMTP per Neon production checklist.
-3. Expand Neon Realtime usage beyond admin queue sync where live updates help.
-4. Run a formal accessibility audit with assistive technology.
-5. Move pagination behind the API, and add bulk actions and editable booking dates/room assignment.
+2. Expand Neon Realtime usage beyond admin queue sync where live updates help.
+3. Run a formal accessibility audit with assistive technology.
+4. Add bulk staff actions and tighten list-cache invalidation after admin edits.
+5. Add CI (`npm run check` + acceptance with API) and optional Neon branch-per-PR.
 
 ## P. Handoff and commit history
 
@@ -584,8 +590,17 @@ abdd6e3 feat(api): persist staff check-in and check-out queue actions
 30f7916 chore(client): track .env.example for Neon Auth setup docs
 ```
 
-This documentation update records milestone 9. No push,
-history rewrite, or force push was performed.
+Post–milestone 11 additions (`123b97b`…`ba47f50`):
+
+```text
+123b97b refactor(client): remove in-browser mock API and local prototype store
+1ce0e49 feat(check-in): add staff ID approve, reject, and separate access release
+55699ef feat(api): add paginated admin list endpoints for reservations, guests, and payments
+ba47f50 feat(admin): reassign reservation stays with availability and pricing checks
+```
+
+This documentation update records milestones 9–11. No push, history rewrite, or
+force push was performed.
 
 Start the prototype with `npm run dev:client` and open
 <http://localhost:3000>. The root page is the customer-facing booking website;
@@ -719,8 +734,10 @@ ID upload path through `httpMovietelleApi`.
 
 - `GET /api/snapshot` returns `app-snapshot.json` with live overlays for
   properties, rooms, guests, reservations, and registrations.
-- `POST /api/staff/reservations/:id/{under-review,approve,confirm-arrival,checkout}`
+- `POST /api/staff/reservations/:id/{under-review,approve,reject-identity,release-access,confirm-arrival,checkout}`
   mirrors the check-in desk lifecycle with 409 guards matching the UI.
+- `GET /api/staff/reservations/:id/id-document` returns a presigned download for
+  uploaded identification.
 
 `AppDataProvider` hydrates from the snapshot API on mount and calls staff
 endpoints before updating local activities and check-in/out records.
@@ -746,5 +763,25 @@ server `ADMIN_AUTH_REQUIRED=true`.
 - Manual HTTP checks confirmed registration persistence, booking verify, guest
   checkout, staff queue transitions, and JWT-gated snapshot when auth is required.
 
+### R.6 Admin lists and stay edits (`55699ef`, `ba47f50`)
+
+- `GET /api/admin/lists/reservations|guests|payments` — paginated, filterable
+  list rows for staff tables (Bearer when `ADMIN_AUTH_REQUIRED`).
+- `PATCH /api/admin/reservations/:id` — guest/profile/payment fields as before;
+  when `checkIn`, `checkOut`, or `roomId` change, `mergeReservationStayPatch`
+  re-checks availability (ignoring the current reservation), holds, blocks,
+  and recalculates totals before persisting Postgres + JSON payload.
+
+Client: `admin-lists-api.ts`, `useServerList`, reservations **Edit stay** dialog,
+`reassignReservationStay` on `AppDataProvider`.
+
+### R.7 HTTP-only client (`123b97b`)
+
+- Removed `NEXT_PUBLIC_API_URL=mock`, `services/mock/*`, and prototype
+  `localStorage`; `movietelleApi` is always `httpMovietelleApi`.
+- Playwright acceptance starts server `:3001` and client `:3100` with
+  `ACCEPTANCE_TEST_HOOKS` for deterministic API seeding.
+
 Acceptance tests in `tests/acceptance/` start the API and client
-(`playwright.acceptance.config.ts`) and assert via `GET /api/snapshot`.
+(`playwright.acceptance.config.ts`) and assert against live HTTP (snapshot and
+acceptance hooks).

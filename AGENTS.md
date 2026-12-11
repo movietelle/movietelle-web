@@ -13,7 +13,7 @@ Browser (Next.js client)
 ```
 
 - **Route groups** (`client/app/`): `(public)` booking site, `(guest)` check-in/out, `(admin)` staff workspace. Each uses its own shell under `client/components/layout/{public,guest,admin}/`.
-- **API surface** (`server/src/app.ts`): guest under `/api/guest/*`, admin read `GET /api/snapshot`, staff transitions `/api/staff/reservations/:id/*`, diagnostics `GET /api/neon/{config,smoke}`.
+- **API surface** (`server/src/app.ts`): guest under `/api/guest/*`, admin read `GET /api/snapshot`, paginated `GET /api/admin/lists/*`, admin CRUD `PUT/PATCH /api/admin/*`, staff transitions `/api/staff/reservations/:id/*` (including `approve`, `reject-identity`, `release-access`, `id-document`), diagnostics `GET /api/neon/{config,smoke}`.
 - **Contract boundary:** `client/services/contracts.ts` defines `MovietelleApi`; `client/services/api.ts` exports `httpMovietelleApi`.
 - **UI state:** `AppDataProvider` (`client/components/providers/app-data-provider.tsx`) owns `AppData` via `applyAction` in `client/services/app-data/store.ts`. It hydrates from `GET /api/snapshot` and persists guest registration/checkout, staff desk actions, booking checkout, and admin CRUD through the API.
 - **Selectors:** `client/services/selectors.ts` (`accessEligibility`, `filterReservations`, enrichment) — prefer these over ad hoc joins in UI.
@@ -66,10 +66,9 @@ npm run export-snapshot  # regenerate app-snapshot.json from client seed data
 **Acceptance tests** (not in `npm run check`):
 
 ```sh
-npm run build --workspace=@movietelle/client
-PORT=3100 npm run start --workspace=@movietelle/client
+npm run build
 npx playwright test -c playwright.acceptance.config.ts
-# optional: MOVIETELLE_BASE_URL=http://localhost:3100
+# starts server :3001 + client :3100; optional MOVIETELLE_BASE_URL=http://localhost:3100
 ```
 
 ## Code Conventions & Common Patterns
